@@ -1,0 +1,399 @@
+import { api } from './api';
+import type {
+  AuthUser,
+  Category,
+  DashboardSummary,
+  Investment,
+  InvestmentAnalyticsSummary,
+  InvestmentCashflowRow,
+  LedgerType,
+  MonthMovements,
+  PaymentSource,
+  RecurringSeries,
+  Transaction,
+  Workspace,
+  WorkspaceAccount,
+  YieldDailyPoint,
+  YieldHistoryRow,
+  YieldMonthlyAgg,
+} from '../types';
+
+export async function login(email: string, password: string) {
+  const { data } = await api.post<{
+    access_token: string;
+    user: AuthUser;
+  }>('/auth/login', { email, password });
+  return data;
+}
+
+export async function fetchWorkspaces() {
+  const { data } = await api.get<Workspace[]>('/workspaces');
+  return data;
+}
+
+export async function createWorkspace(payload: {
+  name: string;
+  businessType: string;
+  pixKeyPrimary?: string;
+  pixKeySecondary?: string;
+  bankingHolderName?: string;
+  bankingDocument?: string;
+  bankingNotes?: string;
+}) {
+  const { data } = await api.post<Workspace>('/workspaces', payload);
+  return data;
+}
+
+export async function updateWorkspace(
+  id: string,
+  payload: Partial<{
+    name: string;
+    businessType: string;
+    pixKeyPrimary: string | null;
+    pixKeySecondary: string | null;
+    bankingHolderName: string | null;
+    bankingDocument: string | null;
+    bankingNotes: string | null;
+  }>,
+) {
+  const { data } = await api.patch<Workspace>(`/workspaces/${id}`, payload);
+  return data;
+}
+
+export async function fetchWorkspace(id: string) {
+  const { data } = await api.get<
+    Workspace & { categories?: Category[]; accounts?: WorkspaceAccount[] }
+  >(`/workspaces/${id}`);
+  return data;
+}
+
+export async function fetchWorkspaceAccounts() {
+  const { data } = await api.get<WorkspaceAccount[]>('/workspace-accounts');
+  return data;
+}
+
+export async function createWorkspaceAccount(payload: {
+  name: string;
+  bankName?: string;
+  branch?: string;
+  accountNumber?: string;
+  pixKeyPrimary?: string;
+  pixKeySecondary?: string;
+}) {
+  const { data } = await api.post<WorkspaceAccount>(
+    '/workspace-accounts',
+    payload,
+  );
+  return data;
+}
+
+export async function updateWorkspaceAccount(
+  id: string,
+  payload: Partial<{
+    name: string;
+    bankName: string | null;
+    branch: string | null;
+    accountNumber: string | null;
+    pixKeyPrimary: string | null;
+    pixKeySecondary: string | null;
+  }>,
+) {
+  const { data } = await api.patch<WorkspaceAccount>(
+    `/workspace-accounts/${id}`,
+    payload,
+  );
+  return data;
+}
+
+export async function deleteWorkspaceAccount(id: string) {
+  await api.delete(`/workspace-accounts/${id}`);
+}
+
+export async function fetchCategories() {
+  const { data } = await api.get<Category[]>('/categories');
+  return data;
+}
+
+export async function createCategory(payload: {
+  name: string;
+  type: LedgerType;
+}) {
+  const { data } = await api.post<Category>('/categories', payload);
+  return data;
+}
+
+export async function updateCategory(
+  id: string,
+  payload: Partial<{ name: string; type: LedgerType }>,
+) {
+  const { data } = await api.patch<Category>(`/categories/${id}`, payload);
+  return data;
+}
+
+export async function deleteCategory(id: string) {
+  await api.delete(`/categories/${id}`);
+}
+
+export async function fetchMonthlyMovements(params: {
+  year: number;
+  month: number;
+  categoryId?: string;
+  type?: LedgerType;
+}) {
+  const { data } = await api.get<MonthMovements>('/transactions', {
+    params,
+  });
+  return data;
+}
+
+export async function createTransaction(payload: {
+  title: string;
+  amount: number;
+  type: LedgerType;
+  categoryId: string;
+  date: string;
+  description?: string;
+  paymentSource: PaymentSource;
+  workspaceAccountId?: string;
+}) {
+  const { data } = await api.post<Transaction>('/transactions', payload);
+  return data;
+}
+
+export async function updateTransaction(
+  id: string,
+  payload: Partial<{
+    title: string;
+    amount: number;
+    type: LedgerType;
+    categoryId: string;
+    date: string;
+    description: string;
+    paymentSource: PaymentSource;
+    workspaceAccountId: string | null;
+  }>,
+) {
+  const { data } = await api.patch<Transaction>(`/transactions/${id}`, payload);
+  return data;
+}
+
+export async function deleteTransaction(id: string) {
+  await api.delete(`/transactions/${id}`);
+}
+
+export async function fetchDashboardSummary(params?: {
+  year?: number;
+  month?: number;
+}) {
+  const { data } = await api.get<DashboardSummary>('/dashboard/summary', {
+    params,
+  });
+  return data;
+}
+
+export async function fetchRecurringSeries() {
+  const { data } = await api.get<RecurringSeries[]>('/recurring');
+  return data;
+}
+
+export async function createRecurringSeries(payload: {
+  title: string;
+  amount: number;
+  type: LedgerType;
+  categoryId: string;
+  startDate: string;
+  endDate: string;
+  debitDayOfMonth: number;
+  description?: string;
+  paymentSource: PaymentSource;
+  workspaceAccountId?: string;
+}) {
+  const { data } = await api.post<RecurringSeries>('/recurring', payload);
+  return data;
+}
+
+export async function updateRecurringSeries(
+  id: string,
+  payload: Partial<{
+    title: string;
+    amount: number;
+    type: LedgerType;
+    categoryId: string;
+    startDate: string;
+    endDate: string;
+    debitDayOfMonth: number;
+    description: string;
+    paymentSource: PaymentSource;
+    workspaceAccountId: string | null;
+  }>,
+) {
+  const { data } = await api.patch<RecurringSeries>(
+    `/recurring/${id}`,
+    payload,
+  );
+  return data;
+}
+
+export async function cancelRecurringSeries(
+  id: string,
+  cancellationReason: string,
+) {
+  const { data } = await api.post<RecurringSeries>(
+    `/recurring/${id}/cancel`,
+    {
+      cancellationReason,
+    },
+  );
+  return data;
+}
+
+export async function createClientUser(payload: {
+  name: string;
+  email: string;
+  password: string;
+  workspaceId: string;
+}) {
+  const { data } = await api.post('/users/clients', payload);
+  return data as AuthUser;
+}
+
+export async function setClientUserActive(id: string, isActive: boolean) {
+  const { data } = await api.patch<AuthUser>(
+    `/users/clients/${id}/active`,
+    {
+      isActive,
+    },
+  );
+  return data;
+}
+
+export async function fetchWorkspaceUsers(): Promise<AuthUser[]> {
+  const { data } = await api.get<AuthUser[]>('/users');
+  return data;
+}
+
+/* ——— Investimentos ——— */
+
+export async function fetchInvestmentsAnalytics() {
+  const { data } = await api.get<InvestmentAnalyticsSummary>(
+    '/investments/analytics/summary',
+  );
+  return data;
+}
+
+export async function fetchInvestments(params?: {
+  workspaceAccountId?: string;
+  type?: string;
+  liquidity?: string;
+}) {
+  const { data } = await api.get<Investment[]>('/investments', {
+    params,
+  });
+  return data;
+}
+
+export async function fetchInvestment(id: string) {
+  const { data } = await api.get<Investment>(`/investments/${id}`);
+  return data;
+}
+
+export async function createInvestment(payload: {
+  workspaceAccountId: string;
+  name: string;
+  type: string;
+  category: string;
+  investedAmount: number;
+  currentAmount: number;
+  yieldType: string;
+  indexer?: string | null;
+  rate?: number | null;
+  startDate: string;
+  endDate?: string | null;
+  liquidity: string;
+}) {
+  const { data } = await api.post<Investment>('/investments', payload);
+  return data;
+}
+
+export async function updateInvestment(
+  id: string,
+  payload: Partial<{
+    workspaceAccountId: string;
+    name: string;
+    type: string;
+    category: string;
+    investedAmount: number;
+    currentAmount: number;
+    yieldType: string;
+    indexer: string | null;
+    rate: number | null;
+    startDate: string;
+    endDate: string | null;
+    liquidity: string;
+  }>,
+) {
+  const { data } = await api.patch<Investment>(`/investments/${id}`, payload);
+  return data;
+}
+
+export async function deleteInvestment(id: string) {
+  await api.delete(`/investments/${id}`);
+}
+
+export async function createInvestmentCashflow(
+  investmentId: string,
+  payload: {
+    kind: 'APORTE' | 'RESGATE';
+    amount: number;
+    date: string;
+  },
+) {
+  const { data } = await api.post<Investment>(
+    `/investments/${investmentId}/cashflows`,
+    payload,
+  );
+  return data;
+}
+
+export async function fetchInvestmentCashflows(investmentId: string) {
+  const { data } = await api.get(`/investments/${investmentId}/cashflows`);
+  return data as InvestmentCashflowRow[];
+}
+
+export async function createYieldHistoryPoint(
+  investmentId: string,
+  payload: { date: string; value: number; dailyYield?: number | null },
+) {
+  const { data } = await api.post(
+    `/investments/${investmentId}/yield-points`,
+    payload,
+  );
+  return data as YieldHistoryRow;
+}
+
+export async function fetchYieldHistory(investmentId: string) {
+  const { data } = await api.get(`/investments/${investmentId}/yield-points`);
+  return data as YieldHistoryRow[];
+}
+
+export async function fetchInvestmentYieldDaily(
+  investmentId: string,
+  params?: { from?: string; to?: string },
+) {
+  const { data } = await api.get<YieldDailyPoint[]>(
+    `/investments/${investmentId}/analytics/yield-daily`,
+    { params },
+  );
+  return data;
+}
+
+export async function fetchInvestmentYieldMonthly(
+  investmentId: string,
+  params?: { from?: string; to?: string },
+) {
+  const { data } = await api.get<YieldMonthlyAgg[]>(
+    `/investments/${investmentId}/analytics/yield-monthly`,
+    { params },
+  );
+  return data;
+}
