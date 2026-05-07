@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { fetchWorkspaces } from '../services/financeApi';
 import type { Workspace } from '../types';
 import { AppFooter } from './AppFooter';
+import { DailyMotivationModal } from './DailyMotivationModal';
 
 const { Header, Sider, Content } = Layout;
 
@@ -122,7 +123,8 @@ export function AppLayout() {
   const onMenuClick: MenuProps['onClick'] = ({ key }) => navigate(String(key));
 
   return (
-    <Shell>
+    <>
+      <Shell>
       <Sider
         breakpoint="lg"
         collapsedWidth={72}
@@ -213,5 +215,7 @@ export function AppLayout() {
         </FooterStripe>
       </Layout>
     </Shell>
+    <DailyMotivationModal />
+    </>
   );
 }
