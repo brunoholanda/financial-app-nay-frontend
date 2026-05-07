@@ -125,6 +125,27 @@ export interface DashboardSummary {
   singlesExpenseTotal?: string;
   recurringIncomeTotal?: string;
   recurringExpenseTotal?: string;
+  /** Soma das economias registradas na competência selecionada */
+  savingsInCompetenceMonth?: string;
+  /** Últimos 12 meses terminando na competência (ordem cronológica) */
+  savingsByMonth?: {
+    month: string;
+    label: string;
+    totalSaved: string;
+  }[];
+}
+
+export interface SavingsEntry {
+  id: string;
+  workspaceId: string;
+  title: string;
+  referenceAmount: string;
+  paidAmount: string;
+  savedAmount: string;
+  date: string;
+  description: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 /** Tipos espelham o backend NestJS / TypeORM */

@@ -3,6 +3,7 @@ import type {
   AuthUser,
   Category,
   DashboardSummary,
+  SavingsEntry,
   Investment,
   InvestmentAnalyticsSummary,
   InvestmentCashflowRow,
@@ -189,6 +190,43 @@ export async function fetchDashboardSummary(params?: {
     params,
   });
   return data;
+}
+
+export async function fetchSavingsEntries() {
+  const { data } = await api.get<SavingsEntry[]>('/savings');
+  return data;
+}
+
+export async function createSavingsEntry(payload: {
+  title: string;
+  referenceAmount: number;
+  paidAmount: number;
+  date: string;
+  description?: string;
+}) {
+  const { data } = await api.post<SavingsEntry>('/savings', payload);
+  return data;
+}
+
+export async function updateSavingsEntry(
+  id: string,
+  payload: Partial<{
+    title: string;
+    referenceAmount: number;
+    paidAmount: number;
+    date: string;
+    description: string | null;
+  }>,
+) {
+  const { data } = await api.patch<SavingsEntry>(
+    `/savings/${id}`,
+    payload,
+  );
+  return data;
+}
+
+export async function deleteSavingsEntry(id: string) {
+  await api.delete(`/savings/${id}`);
 }
 
 export async function fetchRecurringSeries() {

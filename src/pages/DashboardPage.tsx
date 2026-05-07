@@ -12,6 +12,7 @@ import {
   ArrowUpOutlined,
   WalletOutlined,
   SyncOutlined,
+  TrophyOutlined,
 } from '@ant-design/icons';
 import { useTheme } from 'styled-components';
 import { useEffect, useMemo, useState } from 'react';
@@ -123,6 +124,24 @@ export function DashboardPage() {
   const donutExpenseByCat = useMemo(
     () => buildCategorySlices(data, 'EXPENSE'),
     [data],
+  );
+
+  const savingsBarData = useMemo(() => {
+    if (!data?.savingsByMonth?.length) return [];
+    return data.savingsByMonth.map((m) => ({
+      mes: m.label,
+      economia: Number.parseFloat(m.totalSaved),
+    }));
+  }, [data]);
+
+  const savingsMonthHasData = useMemo(() => {
+    const v = Number.parseFloat(data?.savingsInCompetenceMonth ?? '0');
+    return v > 0;
+  }, [data?.savingsInCompetenceMonth]);
+
+  const savingsChartHasBars = useMemo(
+    () => savingsBarData.some((d) => d.economia > 0),
+    [savingsBarData],
   );
 
   const donutIncomeOrigin = useMemo(() => {
@@ -247,6 +266,52 @@ export function DashboardPage() {
                 />
               }
             />
+          </Card>
+        </Col>
+      </Row>
+
+      <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+        <Col xs={24} md={8}>
+          <Card>
+            <Statistic
+              title="Economia registrada neste mês"
+              value={formatBRL(data?.savingsInCompetenceMonth ?? '0')}
+              prefix={
+                <TrophyOutlined style={{ color: theme.colors.income }} />
+              }
+            />
+            {!savingsMonthHasData && (
+              <Typography.Text
+                type="secondary"
+                style={{ display: 'block', marginTop: 8, fontSize: 12 }}
+              >
+                Cadastre vantagens em Economias ou altere o mês no topo.
+              </Typography.Text>
+            )}
+          </Card>
+        </Col>
+        <Col xs={24} md={16}>
+          <Card title="Economias por mês (últimos 12 até esta competência)">
+            {!savingsChartHasBars ? (
+              <Typography.Text type="secondary">
+                Ainda não há economias registradas nesta janela de 12 meses.
+              </Typography.Text>
+            ) : (
+              <Column
+                height={280}
+                data={savingsBarData}
+                xField="mes"
+                yField="economia"
+                color={theme.colors.income}
+                tooltip={{
+                  title: '',
+                  formatter: (datum: { mes?: string; economia?: number }) => ({
+                    name: datum.mes ?? '',
+                    value: formatBRL(datum.economia ?? 0),
+                  }),
+                }}
+              />
+            )}
           </Card>
         </Col>
       </Row>

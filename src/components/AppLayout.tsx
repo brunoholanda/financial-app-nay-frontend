@@ -11,12 +11,14 @@ import {
   MenuUnfoldOutlined,
   LogoutOutlined,
   TagsOutlined,
+  TrophyOutlined,
 } from '@ant-design/icons';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { fetchWorkspaces } from '../services/financeApi';
 import type { Workspace } from '../types';
+import { AppFooter } from './AppFooter';
 
 const { Header, Sider, Content } = Layout;
 
@@ -30,7 +32,8 @@ const Brand = styled.div`
 `;
 
 const ContentWrap = styled(Content)`
-  margin: 24px 16px;
+  flex: 1;
+  margin: 24px 16px 0;
   padding: 24px;
   background: ${(p) => p.theme.colors.card};
   border-radius: 12px;
@@ -39,8 +42,18 @@ const ContentWrap = styled(Content)`
   /* Permite encolher no eixo horizontal (filhos passam a usar overflow interno em vez da página inteira estourar). */
   min-width: 0;
   @media (max-width: 576px) {
-    margin: 12px 8px;
+    margin: 12px 8px 0;
     padding: 16px 12px;
+  }
+`;
+
+/** Faixa abaixo do conteúdo (margens laterais alinhadas ao ContentWrap). */
+const FooterStripe = styled.div`
+  flex-shrink: 0;
+  margin: 8px 16px 16px;
+  padding: 0;
+  @media (max-width: 576px) {
+    margin: 8px 8px 12px;
   }
 `;
 
@@ -75,6 +88,7 @@ export function AppLayout() {
       icon: <LineChartOutlined />,
       label: 'Investimentos',
     },
+    { key: '/economias', icon: <TrophyOutlined />, label: 'Economias' },
     { key: '/categories', icon: <TagsOutlined />, label: 'Categorias' },
     { key: '/users', icon: <TeamOutlined />, label: 'Usuários cliente' },
   ];
@@ -87,6 +101,7 @@ export function AppLayout() {
       icon: <LineChartOutlined />,
       label: 'Investimentos',
     },
+    { key: '/economias', icon: <TrophyOutlined />, label: 'Economias' },
   ];
 
   const menuItems = user?.role === 'MASTER' ? masterMenu : clientMenu;
@@ -135,7 +150,14 @@ export function AppLayout() {
           onClick={onMenuClick}
         />
       </Sider>
-      <Layout style={{ minWidth: 0 }}>
+      <Layout
+        style={{
+          minWidth: 0,
+          minHeight: '100vh',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
         <Header
           style={{
             padding: '0 20px',
@@ -186,6 +208,9 @@ export function AppLayout() {
         <ContentWrap>
           <Outlet />
         </ContentWrap>
+        <FooterStripe>
+          <AppFooter />
+        </FooterStripe>
       </Layout>
     </Shell>
   );
