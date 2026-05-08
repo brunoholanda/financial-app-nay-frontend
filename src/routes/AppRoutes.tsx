@@ -17,6 +17,7 @@ import { CategoriesPage } from '../pages/CategoriesPage';
 import { InvestmentsPage } from '../pages/InvestmentsPage';
 import { InvestmentDetailPage } from '../pages/InvestmentDetailPage';
 import { EconomiasPage } from '../pages/EconomiasPage';
+import { DocumentosPage } from '../pages/DocumentosPage';
 
 export function AppRoutes() {
   return (
@@ -33,6 +34,7 @@ export function AppRoutes() {
             <Route path="dashboard" element={<DashboardPage />} />
             <Route path="transactions" element={<TransactionsPage />} />
             <Route path="economias" element={<EconomiasPage />} />
+            <Route path="documentos" element={<DocumentosPage />} />
             <Route path="investments" element={<InvestmentsPage />} />
             <Route path="investments/:id" element={<InvestmentDetailPage />} />
           </Route>

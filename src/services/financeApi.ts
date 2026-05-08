@@ -14,6 +14,8 @@ import type {
   Transaction,
   Workspace,
   WorkspaceAccount,
+  WorkspaceDocument,
+  WorkspaceDocumentKind,
   YieldDailyPoint,
   YieldHistoryRow,
   YieldMonthlyAgg,
@@ -227,6 +229,78 @@ export async function updateSavingsEntry(
 
 export async function deleteSavingsEntry(id: string) {
   await api.delete(`/savings/${id}`);
+}
+
+export async function fetchWorkspaceDocuments() {
+  const { data } = await api.get<WorkspaceDocument[]>('/documents');
+  return data;
+}
+
+export async function uploadWorkspaceDocument(payload: {
+  file: File;
+  kind: WorkspaceDocumentKind;
+  description?: string;
+}) {
+  const fd = new FormData();
+  fd.append('file', payload.file);
+  fd.append('kind', payload.kind);
+  if (payload.description?.trim()) {
+    fd.append('description', payload.description.trim());
+  }
+  const { data } = await api.post<WorkspaceDocument>('/documents', fd, {
+    timeout: 120000,
+  });
+  return data;
+}
+
+export async function updateWorkspaceDocument(
+  id: string,
+  payload: Partial<{
+    kind: WorkspaceDocumentKind;
+    description: string | null;
+  }>,
+) {
+  const { data } = await api.patch<WorkspaceDocument>(
+    `/documents/${id}`,
+    payload,
+  );
+  return data;
+}
+
+export async function deleteWorkspaceDocument(id: string) {
+  await api.delete(`/documents/${id}`);
+}
+
+export async function downloadWorkspaceDocumentFile(
+  id: string,
+  fallbackFileName: string,
+) {
+  const res = await api.get<Blob>(`/documents/${id}/file`, {
+    responseType: 'blob',
+    timeout: 120000,
+  });
+  const cd = res.headers['content-disposition'];
+  let name = fallbackFileName;
+  if (typeof cd === 'string') {
+    const star = /filename\*=UTF-8''([^;\s]+)/i.exec(cd);
+    const plain = /filename="([^"]+)"/i.exec(cd);
+    const raw = star?.[1] ?? plain?.[1];
+    if (raw) {
+      try {
+        name = decodeURIComponent(raw.replace(/^"|"$/g, ''));
+      } catch {
+        name = raw;
+      }
+    }
+  }
+  const url = URL.createObjectURL(res.data);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
 
 export async function fetchRecurringSeries() {

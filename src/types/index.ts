@@ -148,6 +148,67 @@ export interface SavingsEntry {
   updatedAt: string;
 }
 
+export type WorkspaceDocumentKind =
+  | 'RG'
+  | 'CPF'
+  | 'CNH'
+  | 'CARTAO_CNPJ'
+  | 'COMPROVANTE_RESIDENCIA'
+  | 'CONTRATO_SOCIAL'
+  | 'CONTRATOS_DIVERSOS'
+  | 'DOCUMENTOS_DIVERSOS';
+
+export const WORKSPACE_DOCUMENT_KIND_LABELS: Record<
+  WorkspaceDocumentKind,
+  string
+> = {
+  RG: 'RG',
+  CPF: 'CPF',
+  CNH: 'CNH',
+  CARTAO_CNPJ: 'Cartão CNPJ',
+  COMPROVANTE_RESIDENCIA: 'Comprovante de residência',
+  CONTRATO_SOCIAL: 'Contrato social',
+  CONTRATOS_DIVERSOS: 'Contratos diversos',
+  DOCUMENTOS_DIVERSOS: 'Documentos diversos',
+};
+
+export const WORKSPACE_DOCUMENT_ALLOWED_EXT = [
+  '.pdf',
+  '.zip',
+  '.rar',
+  '.7z',
+  '.doc',
+  '.docx',
+  '.xls',
+  '.xlsx',
+  '.ppt',
+  '.pptx',
+  '.odt',
+  '.ods',
+  '.txt',
+  '.csv',
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.gif',
+  '.webp',
+] as const;
+
+export const WORKSPACE_DOCUMENT_MAX_BYTES = 5 * 1024 * 1024;
+
+export interface WorkspaceDocument {
+  id: string;
+  workspaceId: string;
+  kind: WorkspaceDocumentKind;
+  description: string | null;
+  originalFileName: string;
+  storedFileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** Tipos espelham o backend NestJS / TypeORM */
 
 export type InvestmentInstrumentType =

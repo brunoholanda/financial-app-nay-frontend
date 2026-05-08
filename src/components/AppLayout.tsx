@@ -12,6 +12,7 @@ import {
   LogoutOutlined,
   TagsOutlined,
   TrophyOutlined,
+  FolderOpenOutlined,
 } from '@ant-design/icons';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
@@ -90,6 +91,11 @@ export function AppLayout() {
       label: 'Investimentos',
     },
     { key: '/economias', icon: <TrophyOutlined />, label: 'Economias' },
+    {
+      key: '/documentos',
+      icon: <FolderOpenOutlined />,
+      label: 'Documentos',
+    },
     { key: '/categories', icon: <TagsOutlined />, label: 'Categorias' },
     { key: '/users', icon: <TeamOutlined />, label: 'Usuários cliente' },
   ];
@@ -103,6 +109,11 @@ export function AppLayout() {
       label: 'Investimentos',
     },
     { key: '/economias', icon: <TrophyOutlined />, label: 'Economias' },
+    {
+      key: '/documentos',
+      icon: <FolderOpenOutlined />,
+      label: 'Documentos',
+    },
   ];
 
   const menuItems = user?.role === 'MASTER' ? masterMenu : clientMenu;
