@@ -13,6 +13,8 @@ import {
   TagsOutlined,
   TrophyOutlined,
   FolderOpenOutlined,
+  SafetyCertificateOutlined,
+  AccountBookOutlined,
 } from '@ant-design/icons';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
@@ -21,6 +23,8 @@ import { fetchWorkspaces } from '../services/financeApi';
 import type { Workspace } from '../types';
 import { AppFooter } from './AppFooter';
 import { DailyMotivationModal } from './DailyMotivationModal';
+import { InsuranceAlertsBell } from './InsuranceAlertsBell';
+import { BillsAlertsBell } from './BillsAlertsBell';
 
 const { Header, Sider, Content } = Layout;
 
@@ -86,6 +90,11 @@ export function AppLayout() {
     { key: '/workspaces', icon: <AppstoreOutlined />, label: 'Espaços' },
     { key: '/transactions', icon: <TransactionOutlined />, label: 'Lançamentos' },
     {
+      key: '/contas',
+      icon: <AccountBookOutlined />,
+      label: 'Contas a pagar',
+    },
+    {
       key: '/investments',
       icon: <LineChartOutlined />,
       label: 'Investimentos',
@@ -95,6 +104,11 @@ export function AppLayout() {
       key: '/documentos',
       icon: <FolderOpenOutlined />,
       label: 'Documentos',
+    },
+    {
+      key: '/seguros',
+      icon: <SafetyCertificateOutlined />,
+      label: 'Seguros',
     },
     { key: '/categories', icon: <TagsOutlined />, label: 'Categorias' },
     { key: '/users', icon: <TeamOutlined />, label: 'Usuários cliente' },
@@ -104,6 +118,11 @@ export function AppLayout() {
     { key: '/dashboard', icon: <DashboardOutlined />, label: 'Dashboard' },
     { key: '/transactions', icon: <TransactionOutlined />, label: 'Lançamentos' },
     {
+      key: '/contas',
+      icon: <AccountBookOutlined />,
+      label: 'Contas a pagar',
+    },
+    {
       key: '/investments',
       icon: <LineChartOutlined />,
       label: 'Investimentos',
@@ -113,6 +132,11 @@ export function AppLayout() {
       key: '/documentos',
       icon: <FolderOpenOutlined />,
       label: 'Documentos',
+    },
+    {
+      key: '/seguros',
+      icon: <SafetyCertificateOutlined />,
+      label: 'Seguros',
     },
   ];
 
@@ -202,6 +226,8 @@ export function AppLayout() {
             )}
           </Space>
           <Space>
+            <InsuranceAlertsBell />
+            <BillsAlertsBell />
             <Typography.Text type="secondary">{user?.email}</Typography.Text>
             <Dropdown
               menu={{

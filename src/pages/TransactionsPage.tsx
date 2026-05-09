@@ -2,6 +2,7 @@ import {
   Badge,
   Button,
   Card,
+  Col,
   Collapse,
   DatePicker,
   Dropdown,
@@ -9,8 +10,10 @@ import {
   Input,
   InputNumber,
   Modal,
+  Row,
   Select,
   Space,
+  Statistic,
   Table,
   Tag,
   Typography,
@@ -75,6 +78,10 @@ function movementAccountLabel(
 ) {
   const src = ps ?? 'CASH';
   if (src === 'CASH') return 'Espécie (Dinheiro)';
+  if (src === 'CREDIT_CARD') {
+    const n = account?.name ?? fallbackName;
+    return n ? `Cartão de crédito · ${n}` : 'Cartão de crédito';
+  }
   return account?.name ?? fallbackName ?? '—';
 }
 
@@ -106,9 +113,18 @@ type TableRow =
   | { rowKind: 'SINGLE'; key: string; tx: Transaction }
   | { rowKind: 'RECURRING'; key: string; oc: RecurringMonthOccurrence };
 
+const FILTER_PAYMENT_LABELS: Record<PaymentSource, string> = {
+  CASH: 'Espécie (dinheiro)',
+  ACCOUNT: 'Conta cadastrada',
+  CREDIT_CARD: 'Cartão de crédito',
+};
+
+function needsWorkspaceAccount(ps: PaymentSource | undefined): boolean {
+  return ps === 'ACCOUNT' || ps === 'CREDIT_CARD';
+}
+
 /** Células CSV (com coluna tipo) ou impressão (entrada/saída já separadas) */
 function monthlyRowCsv(row: TableRow): string[] {
-  const origin = row.rowKind === 'SINGLE' ? 'Único' : 'Recorrente';
   const title = row.rowKind === 'SINGLE' ? row.tx.title : row.oc.title;
   const amt = row.rowKind === 'SINGLE' ? row.tx.amount : row.oc.amount;
   const tipo = row.rowKind === 'SINGLE' ? row.tx.type : row.oc.type;
@@ -160,6 +176,8 @@ export function TransactionsPage() {
   const [filters, setFilters] = useState<{
     type?: LedgerType;
     categoryId?: string;
+    paymentSource?: PaymentSource;
+    workspaceAccountId?: string;
   }>({});
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -202,6 +220,8 @@ export function TransactionsPage() {
         month,
         categoryId: filters.categoryId,
         type: filters.type,
+        paymentSource: filters.paymentSource,
+        workspaceAccountId: filters.workspaceAccountId,
       });
       setSingles(mov.transactions);
       setRecurringMonth(mov.recurringInMonth);
@@ -306,14 +326,15 @@ export function TransactionsPage() {
     if (editing) {
       await updateTransaction(editing.id, {
         ...basePayload,
-        workspaceAccountId:
-          v.paymentSource === 'ACCOUNT' ? v.workspaceAccountId! : null,
+        workspaceAccountId: needsWorkspaceAccount(v.paymentSource)
+          ? v.workspaceAccountId!
+          : null,
       });
       message.success('Lançamento atualizado');
     } else {
       await createTransaction({
         ...basePayload,
-        ...(v.paymentSource === 'ACCOUNT'
+        ...(needsWorkspaceAccount(v.paymentSource)
           ? { workspaceAccountId: v.workspaceAccountId! }
           : {}),
       });
@@ -390,14 +411,15 @@ export function TransactionsPage() {
     if (recEditing) {
       await updateRecurringSeries(recEditing.id, {
         ...basePayload,
-        workspaceAccountId:
-          v.paymentSource === 'ACCOUNT' ? v.workspaceAccountId! : null,
+        workspaceAccountId: needsWorkspaceAccount(v.paymentSource)
+          ? v.workspaceAccountId!
+          : null,
       });
       message.success('Série atualizada');
     } else {
       await createRecurringSeries({
         ...basePayload,
-        ...(v.paymentSource === 'ACCOUNT'
+        ...(needsWorkspaceAccount(v.paymentSource)
           ? { workspaceAccountId: v.workspaceAccountId! }
           : {}),
       });
@@ -483,8 +505,26 @@ export function TransactionsPage() {
       const c = categories.find((x) => x.id === filters.categoryId);
       parts.push(`Categoria filtrada: ${c?.name ?? filters.categoryId}`);
     }
+    if (filters.paymentSource) {
+      parts.push(
+        `Origem: ${FILTER_PAYMENT_LABELS[filters.paymentSource] ?? filters.paymentSource}`,
+      );
+    }
+    if (filters.workspaceAccountId) {
+      const a = workspaceAccounts.find(
+        (x) => x.id === filters.workspaceAccountId,
+      );
+      parts.push(`Conta: ${a?.name ?? filters.workspaceAccountId}`);
+    }
     return parts;
-  }, [filters.type, filters.categoryId, categories]);
+  }, [
+    filters.type,
+    filters.categoryId,
+    filters.paymentSource,
+    filters.workspaceAccountId,
+    categories,
+    workspaceAccounts,
+  ]);
 
   const doExportCsv = (scope: 'all' | LedgerType) => {
     const rows =
@@ -755,10 +795,12 @@ export function TransactionsPage() {
     },
   ];
 
-  const txShowAccountSelect =
-    (paymentWatch ?? editing?.paymentSource ?? 'CASH') === 'ACCOUNT';
-  const recShowAccountSelect =
-    (recPaymentWatch ?? recEditing?.paymentSource ?? 'CASH') === 'ACCOUNT';
+  const txShowAccountSelect = needsWorkspaceAccount(
+    paymentWatch ?? editing?.paymentSource ?? 'CASH',
+  );
+  const recShowAccountSelect = needsWorkspaceAccount(
+    recPaymentWatch ?? recEditing?.paymentSource ?? 'CASH',
+  );
 
   return (
     <div style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}>
@@ -841,12 +883,105 @@ export function TransactionsPage() {
               setFilters((f) => ({ ...f, categoryId: categoryId ?? undefined }))
             }
           />
+          <Select
+            allowClear
+            placeholder="Conta / espécie"
+            style={{ width: 200 }}
+            value={filters.paymentSource}
+            options={(
+              Object.keys(FILTER_PAYMENT_LABELS) as PaymentSource[]
+            ).map((k) => ({
+              value: k,
+              label: FILTER_PAYMENT_LABELS[k],
+            }))}
+            onChange={(ps) =>
+              setFilters((f) => ({
+                ...f,
+                paymentSource: ps ?? undefined,
+                workspaceAccountId:
+                  ps === 'CASH' ? undefined : f.workspaceAccountId,
+              }))
+            }
+          />
+          <Select
+            allowClear
+            placeholder="Filtrar por conta"
+            style={{ width: 240 }}
+            disabled={filters.paymentSource === 'CASH'}
+            value={filters.workspaceAccountId}
+            options={workspaceAccounts.map((a) => ({
+              value: a.id,
+              label: `${a.name}${a.bankName ? ` · ${a.bankName}` : ''}`,
+            }))}
+            onChange={(id) =>
+              setFilters((f) => ({
+                ...f,
+                workspaceAccountId: id ?? undefined,
+              }))
+            }
+          />
           <Typography.Text type="secondary">
             {tableData.length}
             <Badge status="processing" />
-            ítens únicos neste mês + recorrentes na competência
+            linhas visíveis (único + recorrente no mês)
           </Typography.Text>
         </Space>
+      </Card>
+
+      <Card size="small" style={{ marginBottom: 16 }}>
+        <Typography.Text
+          type="secondary"
+          style={{ display: 'block', marginBottom: 12 }}
+        >
+          Totais da lista exibida — mudam quando você filtra tipo, categoria,
+          origem ou conta:
+        </Typography.Text>
+        <Row gutter={[16, 16]}>
+          <Col xs={24} sm={8}>
+            <Statistic
+              title="Total receitas"
+              value={totals.income}
+              precision={2}
+              formatter={(val) =>
+                Number(val).toLocaleString('pt-BR', {
+                  style: 'currency',
+                  currency: 'BRL',
+                })
+              }
+              valueStyle={{ color: '#1a936f' }}
+            />
+          </Col>
+          <Col xs={24} sm={8}>
+            <Statistic
+              title="Total despesas"
+              value={totals.expense}
+              precision={2}
+              formatter={(val) =>
+                Number(val).toLocaleString('pt-BR', {
+                  style: 'currency',
+                  currency: 'BRL',
+                })
+              }
+              valueStyle={{ color: '#c73e1d' }}
+            />
+          </Col>
+          <Col xs={24} sm={8}>
+            <Statistic
+              title="Saldo (receitas − despesas)"
+              value={totals.balance}
+              precision={2}
+              formatter={(val) =>
+                Number(val).toLocaleString('pt-BR', {
+                  style: 'currency',
+                  currency: 'BRL',
+                })
+              }
+              valueStyle={{
+                color: totals.balance >= 0 ? '#1a936f' : '#c73e1d',
+              }}
+            />
+          </Col>
+        </Row>
       </Card>
 
       <Table<TableRow>
@@ -948,6 +1083,7 @@ export function TransactionsPage() {
               options={[
                 { value: 'CASH', label: 'Espécie (Dinheiro)' },
                 { value: 'ACCOUNT', label: 'Conta cadastrada' },
+                { value: 'CREDIT_CARD', label: 'Cartão de crédito' },
               ]}
               onChange={(v) => {
                 if (v === 'CASH') form.setFieldValue('workspaceAccountId', undefined);
@@ -964,7 +1100,7 @@ export function TransactionsPage() {
               ) : null}
               <Form.Item
                 name="workspaceAccountId"
-                label="Conta"
+                label="Conta (onde o valor passou)"
                 rules={[{ required: true, message: 'Selecione a conta' }]}
               >
                 <Select
@@ -1066,6 +1202,7 @@ export function TransactionsPage() {
               options={[
                 { value: 'CASH', label: 'Espécie (Dinheiro)' },
                 { value: 'ACCOUNT', label: 'Conta cadastrada' },
+                { value: 'CREDIT_CARD', label: 'Cartão de crédito' },
               ]}
               onChange={(v) => {
                 if (v === 'CASH')
@@ -1083,7 +1220,7 @@ export function TransactionsPage() {
               ) : null}
               <Form.Item
                 name="workspaceAccountId"
-                label="Conta"
+                label="Conta (onde o valor passou)"
                 rules={[{ required: true, message: 'Selecione a conta' }]}
               >
                 <Select

@@ -18,6 +18,8 @@ import { InvestmentsPage } from '../pages/InvestmentsPage';
 import { InvestmentDetailPage } from '../pages/InvestmentDetailPage';
 import { EconomiasPage } from '../pages/EconomiasPage';
 import { DocumentosPage } from '../pages/DocumentosPage';
+import { SegurosPage } from '../pages/SegurosPage';
+import { ContasPage } from '../pages/ContasPage';
 
 export function AppRoutes() {
   return (
@@ -35,6 +37,8 @@ export function AppRoutes() {
             <Route path="transactions" element={<TransactionsPage />} />
             <Route path="economias" element={<EconomiasPage />} />
             <Route path="documentos" element={<DocumentosPage />} />
+            <Route path="seguros" element={<SegurosPage />} />
+            <Route path="contas" element={<ContasPage />} />
             <Route path="investments" element={<InvestmentsPage />} />
             <Route path="investments/:id" element={<InvestmentDetailPage />} />
           </Route>

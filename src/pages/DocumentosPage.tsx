@@ -2,9 +2,12 @@ import {
   App,
   Button,
   Card,
+  Col,
+  DatePicker,
   Form,
   Input,
   Modal,
+  Row,
   Select,
   Space,
   Table,
@@ -12,19 +15,29 @@ import {
   Upload,
   Popconfirm,
 } from 'antd';
+import type { Dayjs } from 'dayjs';
 import type { ColumnsType } from 'antd/es/table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeftOutlined,
+  BankOutlined,
   DeleteOutlined,
   DownloadOutlined,
   EditOutlined,
   PlusOutlined,
+  SearchOutlined,
   UploadOutlined,
+  UserOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useAuthStore } from '../store/authStore';
-import type { WorkspaceDocument, WorkspaceDocumentKind } from '../types';
+import type {
+  WorkspaceDocument,
+  WorkspaceDocumentKind,
+  WorkspaceDocumentScope,
+} from '../types';
 import {
+  DOCUMENT_SCOPE_LABELS,
   WORKSPACE_DOCUMENT_ALLOWED_EXT,
   WORKSPACE_DOCUMENT_KIND_LABELS,
   WORKSPACE_DOCUMENT_MAX_BYTES,
@@ -37,6 +50,8 @@ import {
   uploadWorkspaceDocument,
 } from '../services/financeApi';
 import { detachPromise } from '../utils/detachPromise';
+
+const { RangePicker } = DatePicker;
 
 function fileExt(name: string): string {
   const i = name.lastIndexOf('.');
@@ -56,6 +71,11 @@ const KIND_OPTIONS = (
   label: WORKSPACE_DOCUMENT_KIND_LABELS[k],
 }));
 
+const SCOPE_OPTIONS: { value: WorkspaceDocumentScope; label: string }[] = [
+  { value: 'PF', label: DOCUMENT_SCOPE_LABELS.PF },
+  { value: 'PJ', label: DOCUMENT_SCOPE_LABELS.PJ },
+];
+
 interface UploadForm {
   kind: WorkspaceDocumentKind;
   description?: string;
@@ -63,12 +83,25 @@ interface UploadForm {
 
 interface EditForm {
   kind: WorkspaceDocumentKind;
+  personScope: WorkspaceDocumentScope;
   description?: string;
 }
 
 export function DocumentosPage() {
   const { message } = App.useApp();
   const isMaster = useAuthStore((s) => s.user?.role === 'MASTER');
+
+  const [selectedScope, setSelectedScope] =
+    useState<WorkspaceDocumentScope | null>(null);
+
+  const [filterKind, setFilterKind] = useState<
+    WorkspaceDocumentKind | undefined
+  >();
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedQ, setDebouncedQ] = useState('');
+  const [dateRange, setDateRange] = useState<
+    [Dayjs | null, Dayjs | null] | null
+  >(null);
 
   const [rows, setRows] = useState<WorkspaceDocument[]>([]);
   const [loading, setLoading] = useState(false);
@@ -79,6 +112,11 @@ export function DocumentosPage() {
   const [uploadForm] = Form.useForm<UploadForm>();
   const [editForm] = Form.useForm<EditForm>();
 
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedQ(searchInput.trim()), 380);
+    return () => window.clearTimeout(t);
+  }, [searchInput]);
+
   const extHint = useMemo(
     () =>
       WORKSPACE_DOCUMENT_ALLOWED_EXT.join(', ') +
@@ -87,21 +125,41 @@ export function DocumentosPage() {
   );
 
   const load = useCallback(async () => {
+    if (!selectedScope) {
+      setRows([]);
+      return;
+    }
     setLoading(true);
     try {
-      setRows(await fetchWorkspaceDocuments());
+      setRows(
+        await fetchWorkspaceDocuments({
+          scope: selectedScope,
+          kind: filterKind,
+          q: debouncedQ || undefined,
+          createdFrom: dateRange?.[0]?.format('YYYY-MM-DD'),
+          createdTo: dateRange?.[1]?.format('YYYY-MM-DD'),
+        }),
+      );
     } catch {
       /* interceptor */
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [selectedScope, filterKind, debouncedQ, dateRange]);
 
   useEffect(() => {
     detachPromise(load());
   }, [load]);
 
+  const clearFilters = () => {
+    setFilterKind(undefined);
+    setSearchInput('');
+    setDebouncedQ('');
+    setDateRange(null);
+  };
+
   const openUpload = () => {
+    if (!selectedScope) return;
     setPendingFile(null);
     uploadForm.resetFields();
     uploadForm.setFieldValue('kind', 'DOCUMENTOS_DIVERSOS');
@@ -126,6 +184,7 @@ export function DocumentosPage() {
   };
 
   const onUploadOk = async () => {
+    if (!selectedScope) return;
     await uploadForm.validateFields();
     if (!pendingFile) {
       message.error('Selecione um arquivo.');
@@ -135,6 +194,7 @@ export function DocumentosPage() {
     await uploadWorkspaceDocument({
       file: pendingFile,
       kind: v.kind,
+      personScope: selectedScope,
       description: v.description,
     });
     message.success('Documento enviado');
@@ -147,6 +207,7 @@ export function DocumentosPage() {
     setEditing(r);
     editForm.setFieldsValue({
       kind: r.kind,
+      personScope: r.personScope,
       description: r.description ?? undefined,
     });
     setEditOpen(true);
@@ -157,6 +218,7 @@ export function DocumentosPage() {
     if (!editing) return;
     await updateWorkspaceDocument(editing.id, {
       kind: v.kind,
+      personScope: v.personScope,
       description: v.description?.trim() ? v.description.trim() : null,
     });
     message.success('Documento atualizado');
@@ -173,127 +235,295 @@ export function DocumentosPage() {
     );
   };
 
-  const columns: ColumnsType<WorkspaceDocument> = [
-    {
-      title: 'Tipo',
-      dataIndex: 'kind',
-      key: 'kind',
-      width: 220,
-      render: (k: WorkspaceDocumentKind) =>
-        WORKSPACE_DOCUMENT_KIND_LABELS[k] ?? k,
-    },
-    {
-      title: 'Descrição',
-      dataIndex: 'description',
-      key: 'description',
-      ellipsis: true,
-      render: (t: string | null) => t || '—',
-    },
-    {
-      title: 'Arquivo',
-      dataIndex: 'originalFileName',
-      key: 'file',
-      ellipsis: true,
-    },
-    {
-      title: 'Tamanho',
-      dataIndex: 'sizeBytes',
-      key: 'size',
-      width: 100,
-      render: (n: number) => formatBytes(n),
-    },
-    {
-      title: 'Incluído em',
-      dataIndex: 'createdAt',
-      key: 'createdAt',
-      width: 160,
-      render: (d: string) =>
-        dayjs(d).isValid() ? dayjs(d).format('DD/MM/YYYY HH:mm') : d,
-    },
-    {
-      title: 'Ações',
-      key: 'act',
-      width: isMaster ? 200 : 100,
-      fixed: 'right',
-      render: (_, r) => (
-        <Space wrap>
-          <Button
-            type="link"
-            size="small"
-            icon={<DownloadOutlined />}
-            onClick={() => onDownload(r)}
-          >
-            Baixar
-          </Button>
-          {isMaster && (
-            <>
-              <Button
-                type="link"
-                size="small"
-                icon={<EditOutlined />}
-                onClick={() => openEdit(r)}
-              />
-              <Popconfirm
-                title="Excluir este documento?"
-                description="O arquivo será removido do servidor."
-                onConfirm={() =>
-                  detachPromise(
-                    (async () => {
-                      await deleteWorkspaceDocument(r.id);
-                      message.success('Removido');
-                      await load();
-                    })(),
-                  )
-                }
-              >
-                <Button type="link" danger size="small" icon={<DeleteOutlined />} />
-              </Popconfirm>
-            </>
-          )}
-        </Space>
-      ),
-    },
-  ];
+  const columns: ColumnsType<WorkspaceDocument> = useMemo(
+    () => [
+      {
+        title: 'Tipo',
+        dataIndex: 'kind',
+        key: 'kind',
+        width: 220,
+        render: (k: WorkspaceDocumentKind) =>
+          WORKSPACE_DOCUMENT_KIND_LABELS[k] ?? k,
+      },
+      {
+        title: 'Descrição',
+        dataIndex: 'description',
+        key: 'description',
+        ellipsis: true,
+        render: (t: string | null) => t || '—',
+      },
+      {
+        title: 'Arquivo',
+        dataIndex: 'originalFileName',
+        key: 'file',
+        ellipsis: true,
+      },
+      {
+        title: 'Tamanho',
+        dataIndex: 'sizeBytes',
+        key: 'size',
+        width: 100,
+        render: (n: number) => formatBytes(n),
+      },
+      {
+        title: 'Incluído em',
+        dataIndex: 'createdAt',
+        key: 'createdAt',
+        width: 160,
+        render: (d: string) =>
+          dayjs(d).isValid() ? dayjs(d).format('DD/MM/YYYY HH:mm') : d,
+      },
+      {
+        title: 'Ações',
+        key: 'act',
+        width: isMaster ? 200 : 100,
+        fixed: 'right',
+        render: (_, r) => (
+          <Space wrap>
+            <Button
+              type="link"
+              size="small"
+              icon={<DownloadOutlined />}
+              onClick={() => onDownload(r)}
+            >
+              Baixar
+            </Button>
+            {isMaster && (
+              <>
+                <Button
+                  type="link"
+                  size="small"
+                  icon={<EditOutlined />}
+                  onClick={() => openEdit(r)}
+                />
+                <Popconfirm
+                  title="Excluir este documento?"
+                  description="O arquivo será removido do servidor."
+                  onConfirm={() =>
+                    detachPromise(
+                      (async () => {
+                        await deleteWorkspaceDocument(r.id);
+                        message.success('Removido');
+                        await load();
+                      })(),
+                    )
+                  }
+                >
+                  <Button
+                    type="link"
+                    danger
+                    size="small"
+                    icon={<DeleteOutlined />}
+                  />
+                </Popconfirm>
+              </>
+            )}
+          </Space>
+        ),
+      },
+    ],
+    [isMaster, load, message],
+  );
 
   return (
     <div>
-      <Space
-        style={{
-          width: '100%',
-          justifyContent: 'space-between',
-          marginBottom: 16,
-          flexWrap: 'wrap',
-        }}
-      >
-        <Typography.Title level={4} style={{ margin: 0 }}>
-          Documentos
-        </Typography.Title>
-        {isMaster && (
-          <Button type="primary" icon={<PlusOutlined />} onClick={openUpload}>
-            Novo documento
-          </Button>
-        )}
-      </Space>
-      <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
-        Arquivos até 5 MB: PDF, ZIP, RAR, Office (DOC, DOCX, XLS, XLSX…), imagens e
-        outros formatos listados na janela de envio. O gestor pode enviar; todos do
-        espaço podem baixar.
-      </Typography.Paragraph>
+      <Typography.Title level={4} style={{ marginBottom: 16 }}>
+        Documentos
+      </Typography.Title>
 
-      <Card>
-        <Table
-          rowKey="id"
-          loading={loading}
-          dataSource={rows}
-          columns={columns}
-          scroll={{ x: 'max-content' }}
-          locale={{ emptyText: 'Nenhum documento neste espaço.' }}
-        />
-      </Card>
+      {selectedScope === null ? (
+        <>
+          <Typography.Paragraph type="secondary">
+            Escolha se os arquivos são de <strong>pessoa física</strong> ou{' '}
+            <strong>pessoa jurídica</strong> para enviar ou consultar.
+          </Typography.Paragraph>
+          <Row gutter={[24, 24]}>
+            <Col xs={24} md={12} lg={12}>
+              <Card
+                hoverable
+                styles={{
+                  body: {
+                    minHeight: 200,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    textAlign: 'center',
+                    padding: 32,
+                    cursor: 'pointer',
+                    background:
+                      'linear-gradient(160deg, #f0f7ff 0%, #ffffff 60%)',
+                    border: '2px solid #e6eef8',
+                  },
+                }}
+                onClick={() => setSelectedScope('PF')}
+              >
+                <UserOutlined style={{ fontSize: 52, color: '#0f274d' }} />
+                <Typography.Title level={4} style={{ marginTop: 16, marginBottom: 8 }}>
+                  Documentos PF
+                </Typography.Title>
+                <Typography.Text type="secondary">
+                  Pessoa física — RG, CPF, CNH, comprovantes pessoais, etc.
+                </Typography.Text>
+              </Card>
+            </Col>
+            <Col xs={24} md={12} lg={12}>
+              <Card
+                hoverable
+                styles={{
+                  body: {
+                    minHeight: 200,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    textAlign: 'center',
+                    padding: 32,
+                    cursor: 'pointer',
+                    background:
+                      'linear-gradient(160deg, #f6fffa 0%, #ffffff 60%)',
+                    border: '2px solid #d8f0e5',
+                  },
+                }}
+                onClick={() => setSelectedScope('PJ')}
+              >
+                <BankOutlined style={{ fontSize: 52, color: '#135200' }} />
+                <Typography.Title level={4} style={{ marginTop: 16, marginBottom: 8 }}>
+                  Documentos PJ
+                </Typography.Title>
+                <Typography.Text type="secondary">
+                  Pessoa jurídica — cartão CNPJ, contrato social, contratos
+                  empresariais, etc.
+                </Typography.Text>
+              </Card>
+            </Col>
+          </Row>
+        </>
+      ) : (
+        <>
+          <Space
+            style={{
+              width: '100%',
+              justifyContent: 'space-between',
+              marginBottom: 16,
+              flexWrap: 'wrap',
+            }}
+            align="start"
+          >
+            <Space wrap>
+              <Button
+                type="text"
+                icon={<ArrowLeftOutlined />}
+                onClick={() => {
+                  setSelectedScope(null);
+                  clearFilters();
+                }}
+              >
+                Escolher PF ou PJ
+              </Button>
+              <Typography.Title level={4} style={{ margin: 0 }}>
+                {DOCUMENT_SCOPE_LABELS[selectedScope]}
+              </Typography.Title>
+            </Space>
+            {isMaster && (
+              <Button type="primary" icon={<PlusOutlined />} onClick={openUpload}>
+                Novo documento
+              </Button>
+            )}
+          </Space>
+
+          <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
+            Arquivos até 5 MB (PDF, Office, imagens, compactados…). Filtre por
+            tipo, texto ou período para achar documentos mais rápido.
+          </Typography.Paragraph>
+
+          <Card size="small" style={{ marginBottom: 16 }}>
+            <Row gutter={[12, 12]} align="middle">
+              <Col xs={24} sm={12} md={6}>
+                <Typography.Text
+                  type="secondary"
+                  style={{ display: 'block', marginBottom: 4, fontSize: 12 }}
+                >
+                  Tipo de documento
+                </Typography.Text>
+                <Select
+                  allowClear
+                  placeholder="Todos os tipos"
+                  style={{ width: '100%' }}
+                  options={KIND_OPTIONS}
+                  value={filterKind}
+                  onChange={setFilterKind}
+                  showSearch
+                  optionFilterProp="label"
+                />
+              </Col>
+              <Col xs={24} sm={12} md={7}>
+                <Typography.Text
+                  type="secondary"
+                  style={{ display: 'block', marginBottom: 4, fontSize: 12 }}
+                >
+                  Buscar (nome do arquivo ou descrição)
+                </Typography.Text>
+                <Input
+                  allowClear
+                  placeholder="Digite para filtrar…"
+                  prefix={<SearchOutlined style={{ color: '#999' }} />}
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                />
+              </Col>
+              <Col xs={24} sm={12} md={9}>
+                <Typography.Text
+                  type="secondary"
+                  style={{ display: 'block', marginBottom: 4, fontSize: 12 }}
+                >
+                  Data de inclusão
+                </Typography.Text>
+                <RangePicker
+                  style={{ width: '100%' }}
+                  format="DD/MM/YYYY"
+                  value={dateRange}
+                  onChange={(v) => setDateRange(v)}
+                  placeholder={['De', 'Até']}
+                />
+              </Col>
+              <Col xs={24} sm={12} md={2}>
+                <Typography.Text
+                  type="secondary"
+                  style={{ display: 'block', marginBottom: 4, fontSize: 12 }}
+                >
+                  &nbsp;
+                </Typography.Text>
+                <Button onClick={clearFilters} block>
+                  Limpar
+                </Button>
+              </Col>
+            </Row>
+          </Card>
+
+          <Card>
+            <Table
+              rowKey="id"
+              loading={loading}
+              dataSource={rows}
+              columns={columns}
+              scroll={{ x: 'max-content' }}
+              locale={{
+                emptyText:
+                  'Nenhum documento encontrado com os filtros atuais.',
+              }}
+            />
+          </Card>
+        </>
+      )}
 
       <Modal
         open={uploadOpen}
-        title="Enviar documento"
+        title={
+          selectedScope
+            ? `Enviar documento — ${DOCUMENT_SCOPE_LABELS[selectedScope]}`
+            : 'Enviar documento'
+        }
         onCancel={() => {
           setUploadOpen(false);
           setPendingFile(null);
@@ -339,7 +569,10 @@ export function DocumentosPage() {
             >
               <Button icon={<UploadOutlined />}>Escolher arquivo</Button>
             </Upload>
-            <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 12 }}>
+            <Typography.Text
+              type="secondary"
+              style={{ display: 'block', marginTop: 8, fontSize: 12 }}
+            >
               {extHint}
             </Typography.Text>
           </Form.Item>
@@ -360,6 +593,13 @@ export function DocumentosPage() {
         <Form form={editForm} layout="vertical" style={{ marginTop: 8 }}>
           <Form.Item name="kind" label="Tipo de documento" rules={[{ required: true }]}>
             <Select options={KIND_OPTIONS} showSearch optionFilterProp="label" />
+          </Form.Item>
+          <Form.Item
+            name="personScope"
+            label="Área (PF ou PJ)"
+            rules={[{ required: true }]}
+          >
+            <Select options={SCOPE_OPTIONS} />
           </Form.Item>
           <Form.Item name="description" label="Descrição / observação">
             <Input.TextArea rows={3} />

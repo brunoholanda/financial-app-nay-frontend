@@ -16,9 +16,17 @@ import type {
   WorkspaceAccount,
   WorkspaceDocument,
   WorkspaceDocumentKind,
+  WorkspaceDocumentScope,
   YieldDailyPoint,
   YieldHistoryRow,
   YieldMonthlyAgg,
+  WorkspaceInsurance,
+  InsuranceAlertsResponse,
+  InsuranceType,
+  InsurancePaymentMode,
+  InsuranceCoverageItem,
+  WorkspaceBill,
+  BillsAlertsResponse,
 } from '../types';
 
 export async function login(email: string, password: string) {
@@ -142,6 +150,8 @@ export async function fetchMonthlyMovements(params: {
   month: number;
   categoryId?: string;
   type?: LedgerType;
+  paymentSource?: PaymentSource;
+  workspaceAccountId?: string;
 }) {
   const { data } = await api.get<MonthMovements>('/transactions', {
     params,
@@ -231,19 +241,29 @@ export async function deleteSavingsEntry(id: string) {
   await api.delete(`/savings/${id}`);
 }
 
-export async function fetchWorkspaceDocuments() {
-  const { data } = await api.get<WorkspaceDocument[]>('/documents');
+export async function fetchWorkspaceDocuments(params?: {
+  scope?: WorkspaceDocumentScope;
+  kind?: WorkspaceDocumentKind;
+  q?: string;
+  createdFrom?: string;
+  createdTo?: string;
+}) {
+  const { data } = await api.get<WorkspaceDocument[]>('/documents', {
+    params,
+  });
   return data;
 }
 
 export async function uploadWorkspaceDocument(payload: {
   file: File;
   kind: WorkspaceDocumentKind;
+  personScope: WorkspaceDocumentScope;
   description?: string;
 }) {
   const fd = new FormData();
   fd.append('file', payload.file);
   fd.append('kind', payload.kind);
+  fd.append('personScope', payload.personScope);
   if (payload.description?.trim()) {
     fd.append('description', payload.description.trim());
   }
@@ -257,6 +277,7 @@ export async function updateWorkspaceDocument(
   id: string,
   payload: Partial<{
     kind: WorkspaceDocumentKind;
+    personScope: WorkspaceDocumentScope;
     description: string | null;
   }>,
 ) {
@@ -507,5 +528,122 @@ export async function fetchInvestmentYieldMonthly(
     `/investments/${investmentId}/analytics/yield-monthly`,
     { params },
   );
+  return data;
+}
+
+/* ——— Seguros ——— */
+
+export async function fetchInsurances() {
+  const { data } = await api.get<WorkspaceInsurance[]>('/insurances');
+  return data;
+}
+
+export async function fetchInsuranceAlerts() {
+  const { data } = await api.get<InsuranceAlertsResponse>('/insurances/alerts');
+  return data;
+}
+
+export async function createWorkspaceInsurance(payload: {
+  title: string;
+  insuranceType: InsuranceType;
+  insurerName?: string | null;
+  policyNumber?: string | null;
+  insuredCapital: number;
+  premiumTotal: number;
+  paymentMode: InsurancePaymentMode;
+  installmentCount?: number;
+  installmentValue?: number | null;
+  coverages?: InsuranceCoverageItem[];
+  validityStart: string;
+  validityEnd: string;
+  alertDaysBefore?: number;
+  notes?: string | null;
+}) {
+  const { data } = await api.post<WorkspaceInsurance>('/insurances', payload);
+  return data;
+}
+
+export async function updateWorkspaceInsurance(
+  id: string,
+  payload: Partial<{
+    title: string;
+    insuranceType: InsuranceType;
+    insurerName: string | null;
+    policyNumber: string | null;
+    insuredCapital: number;
+    premiumTotal: number;
+    paymentMode: InsurancePaymentMode;
+    installmentCount: number | null;
+    installmentValue: number | null;
+    coverages: InsuranceCoverageItem[];
+    validityStart: string;
+    validityEnd: string;
+    alertDaysBefore: number;
+    notes: string | null;
+  }>,
+) {
+  const { data } = await api.patch<WorkspaceInsurance>(
+    `/insurances/${id}`,
+    payload,
+  );
+  return data;
+}
+
+export async function deleteWorkspaceInsurance(id: string) {
+  await api.delete(`/insurances/${id}`);
+}
+
+/* ——— Contas a pagar ——— */
+
+export async function fetchBills() {
+  const { data } = await api.get<WorkspaceBill[]>('/bills');
+  return data;
+}
+
+export async function fetchBillsAlerts() {
+  const { data } = await api.get<BillsAlertsResponse>('/bills/alerts');
+  return data;
+}
+
+export async function createWorkspaceBill(payload: {
+  title: string;
+  amount: number;
+  dueDate: string;
+  alertDaysBefore?: number;
+  notes?: string | null;
+}) {
+  const { data } = await api.post<WorkspaceBill>('/bills', payload);
+  return data;
+}
+
+export async function updateWorkspaceBill(
+  id: string,
+  payload: Partial<{
+    title: string;
+    amount: number;
+    dueDate: string;
+    alertDaysBefore: number;
+    notes: string | null;
+  }>,
+) {
+  const { data } = await api.patch<WorkspaceBill>(`/bills/${id}`, payload);
+  return data;
+}
+
+export async function deleteWorkspaceBill(id: string) {
+  await api.delete(`/bills/${id}`);
+}
+
+export async function payWorkspaceBill(
+  id: string,
+  payload: {
+    paidAt: string;
+    paymentSource: Extract<PaymentSource, 'CASH' | 'CREDIT_CARD'>;
+    workspaceAccountId?: string;
+    createTransaction?: boolean;
+    categoryId?: string;
+  },
+) {
+  const { data } = await api.patch<WorkspaceBill>(`/bills/${id}/pay`, payload);
   return data;
 }

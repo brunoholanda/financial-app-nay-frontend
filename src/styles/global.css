@@ -21,6 +21,33 @@ body {
   background: #f6f8fb;
 }
 
+/**
+ * Modais: limita à altura da janela e rola só o corpo (cabeçalho/rodapé fixos).
+ * Aplica a todos os <Modal> da aplicação.
+ */
+.ant-modal-root .ant-modal-content {
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ant-modal-root .ant-modal-header {
+  flex-shrink: 0;
+}
+
+.ant-modal-root .ant-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.ant-modal-root .ant-modal-footer {
+  flex-shrink: 0;
+}
+
 .ant-layout-content {
   min-height: 280px;
 }
