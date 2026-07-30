@@ -33,6 +33,7 @@ import { useSearchParams } from 'react-router-dom';
 import type { Category, WorkspaceAccount, WorkspaceBill } from '../types';
 import { BILL_PAYMENT_SOURCE_LABELS } from '../types';
 import {
+  createCategory,
   createWorkspaceBill,
   deleteWorkspaceBill,
   fetchBills,
@@ -87,6 +88,24 @@ function calendarDaysUntil(fromYmd: string, toYmd: string): number {
   return Math.round((ymdToUtcMs(toYmd) - ymdToUtcMs(fromYmd)) / 86400000);
 }
 
+/** Sugestões de categorias de despesa para contas a pagar. */
+const SUGGESTED_BILL_EXPENSE_CATEGORIES = [
+  'Moradia / Aluguel',
+  'Energia elétrica',
+  'Água e esgoto',
+  'Internet / Telefone',
+  'Cartão de crédito',
+  'Educação',
+  'Saúde / Plano de saúde',
+  'Transporte',
+  'Seguro',
+  'Assinaturas',
+  'Impostos e taxas',
+  'Mercado / Alimentação',
+  'Financiamento',
+  'Outros',
+] as const;
+
 type OpenStatus = 'ok' | 'soon' | 'overdue' | 'due_today';
 type StatusFilter =
   | 'all'
@@ -125,6 +144,8 @@ interface BillFormValues {
   amount: number;
   dueDate: Dayjs;
   alertDaysBefore: number;
+  isRecurring: boolean;
+  recurrenceEndDate?: Dayjs;
   notes?: string;
 }
 
@@ -159,14 +180,28 @@ export function ContasPage() {
   const [payingBill, setPayingBill] = useState<WorkspaceBill | null>(null);
   const [form] = Form.useForm<BillFormValues>();
   const [payForm] = Form.useForm<PayFormValues>();
+  const [newCatForm] = Form.useForm<{ name: string }>();
+  const [newCatOpen, setNewCatOpen] = useState(false);
+  const [newCatLoading, setNewCatLoading] = useState(false);
 
   const paySource = Form.useWatch('paymentSource', payForm);
   const createTx = Form.useWatch('createTransaction', payForm);
+  const isRecurringWatch = Form.useWatch('isRecurring', form);
+  const dueDateWatch = Form.useWatch('dueDate', form);
 
   const expenseCategories = useMemo(
     () => categories.filter((c) => c.type === 'EXPENSE'),
     [categories],
   );
+
+  const suggestedCategoriesAvailable = useMemo(() => {
+    const existing = new Set(
+      expenseCategories.map((c) => c.name.trim().toLowerCase()),
+    );
+    return SUGGESTED_BILL_EXPENSE_CATEGORIES.filter(
+      (name) => !existing.has(name.toLowerCase()),
+    );
+  }, [expenseCategories]);
 
   const today = useMemo(() => todayLocalYmd(), []);
 
@@ -253,7 +288,12 @@ export function ContasPage() {
   const openCreate = () => {
     setEditingId(null);
     form.resetFields();
-    form.setFieldsValue({ dueDate: dayjs(), alertDaysBefore: 7 });
+    form.setFieldsValue({
+      dueDate: dayjs(),
+      alertDaysBefore: 7,
+      isRecurring: false,
+      recurrenceEndDate: undefined,
+    });
     setEditOpen(true);
   };
 
@@ -265,6 +305,10 @@ export function ContasPage() {
       amount: Number.parseFloat(r.amount),
       dueDate: dayjs(r.dueDate),
       alertDaysBefore: r.alertDaysBefore,
+      isRecurring: !!r.isRecurring,
+      recurrenceEndDate: r.recurrenceEndDate
+        ? dayjs(r.recurrenceEndDate)
+        : undefined,
       notes: r.notes ?? undefined,
     });
     setEditOpen(true);
@@ -273,12 +317,19 @@ export function ContasPage() {
   const onSaveBill = async () => {
     const v = await form.validateFields();
     const dueStr = v.dueDate.format('YYYY-MM-DD');
+    const isRecurring = !!v.isRecurring;
+    const recurrenceEndDate =
+      isRecurring && v.recurrenceEndDate
+        ? v.recurrenceEndDate.format('YYYY-MM-DD')
+        : null;
     if (editingId) {
       await updateWorkspaceBill(editingId, {
         title: v.title.trim(),
         amount: v.amount,
         dueDate: dueStr,
         alertDaysBefore: v.alertDaysBefore,
+        isRecurring,
+        recurrenceEndDate,
         notes: v.notes?.trim() || null,
       });
       message.success('Conta atualizada');
@@ -288,6 +339,8 @@ export function ContasPage() {
         amount: v.amount,
         dueDate: dueStr,
         alertDaysBefore: v.alertDaysBefore,
+        isRecurring,
+        recurrenceEndDate: recurrenceEndDate ?? undefined,
         notes: v.notes?.trim() || null,
       });
       message.success('Conta cadastrada');
@@ -305,6 +358,38 @@ export function ContasPage() {
       createTransaction: false,
     });
     setPayOpen(true);
+  };
+
+  const openNewCategory = () => {
+    newCatForm.resetFields();
+    setNewCatOpen(true);
+  };
+
+  const submitNewCategory = async (nameOverride?: string) => {
+    const name =
+      nameOverride?.trim() ||
+      (await newCatForm.validateFields()).name.trim();
+    if (name.length < 2) {
+      message.error('Informe um nome com pelo menos 2 caracteres.');
+      return;
+    }
+    setNewCatLoading(true);
+    try {
+      const created = await createCategory({
+        name,
+        type: 'EXPENSE',
+      });
+      const cats = await fetchCategories();
+      setCategories(cats);
+      payForm.setFieldValue('categoryId', created.id);
+      payForm.setFieldValue('createTransaction', true);
+      message.success('Categoria criada e selecionada');
+      setNewCatOpen(false);
+    } catch {
+      /* interceptor */
+    } finally {
+      setNewCatLoading(false);
+    }
   };
 
   const onPay = async () => {
@@ -353,6 +438,19 @@ export function ContasPage() {
         width: 200,
         sorter: (a, b) => compareText(a.title, b.title),
         sortOrder: sortOrderForColumn(sort, 'title'),
+        render: (title: string, r) => (
+          <Space direction="vertical" size={2}>
+            <span>{title}</span>
+            {r.isRecurring ? (
+              <Tag color="blue" style={{ marginInlineEnd: 0 }}>
+                Recorrente
+                {r.recurrenceEndDate
+                  ? ` até ${dayjs(r.recurrenceEndDate).format('DD/MM/YY')}`
+                  : ''}
+              </Tag>
+            ) : null}
+          </Space>
+        ),
       },
       {
         title: 'Valor',
@@ -656,6 +754,53 @@ export function ContasPage() {
           >
             <InputNumber min={0} max={365} style={{ width: '100%' }} />
           </Form.Item>
+          <Form.Item
+            name="isRecurring"
+            label="Conta recorrente"
+            valuePropName="checked"
+            extra="Gera a próxima competência ao pagar, até a data limite (mesmo dia do mês)."
+          >
+            <Checkbox
+              onChange={(e) => {
+                if (!e.target.checked) {
+                  form.setFieldValue('recurrenceEndDate', undefined);
+                }
+              }}
+            >
+              Repetir mensalmente
+            </Checkbox>
+          </Form.Item>
+          {isRecurringWatch ? (
+            <Form.Item
+              name="recurrenceEndDate"
+              label="Data limite da recorrência"
+              extra="Último vencimento permitido (inclusive), como a vigência final nos lançamentos."
+              rules={[
+                {
+                  required: true,
+                  message: 'Informe a data limite da recorrência',
+                },
+                {
+                  validator: async (_, value?: Dayjs) => {
+                    if (!value || !dueDateWatch) return;
+                    if (value.isBefore(dueDateWatch, 'day')) {
+                      throw new Error(
+                        'A data limite deve ser igual ou posterior ao vencimento',
+                      );
+                    }
+                  },
+                },
+              ]}
+            >
+              <DatePicker
+                format="DD/MM/YYYY"
+                style={{ width: '100%' }}
+                disabledDate={(d) =>
+                  !!dueDateWatch && d.isBefore(dueDateWatch, 'day')
+                }
+              />
+            </Form.Item>
+          ) : null}
           <Form.Item name="notes" label="Observações (opcional)">
             <Input.TextArea rows={2} />
           </Form.Item>
@@ -730,7 +875,19 @@ export function ContasPage() {
           {createTx && (
             <Form.Item
               name="categoryId"
-              label="Categoria da despesa"
+              label={
+                <Space align="baseline" wrap>
+                  <span>Categoria da despesa</span>
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={<PlusOutlined />}
+                    onClick={openNewCategory}
+                  >
+                    Nova categoria
+                  </Button>
+                </Space>
+              }
               rules={[
                 { required: true, message: 'Escolha uma categoria de despesa' },
               ]}
@@ -738,7 +895,7 @@ export function ContasPage() {
               <Select
                 showSearch
                 optionFilterProp="label"
-                placeholder="Categoria para o extrato"
+                placeholder="Selecione ou crie em “Nova categoria”"
                 options={expenseCategories.map((c) => ({
                   value: c.id,
                   label: c.name,
@@ -746,6 +903,57 @@ export function ContasPage() {
               />
             </Form.Item>
           )}
+        </Form>
+      </Modal>
+
+      <Modal
+        open={newCatOpen}
+        title="Nova categoria de despesa"
+        okText="Criar"
+        cancelText="Voltar"
+        confirmLoading={newCatLoading}
+        onCancel={() => setNewCatOpen(false)}
+        onOk={() => void submitNewCategory()}
+        destroyOnClose
+        zIndex={1100}
+      >
+        <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
+          A categoria fica disponível neste espaço para contas e lançamentos
+          (tipo despesa).
+        </Typography.Paragraph>
+        {suggestedCategoriesAvailable.length > 0 ? (
+          <div style={{ marginBottom: 16 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              Sugestões — clique para criar:
+            </Typography.Text>
+            <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {suggestedCategoriesAvailable.map((name) => (
+                <Tag
+                  key={name}
+                  style={{ cursor: newCatLoading ? 'not-allowed' : 'pointer' }}
+                  onClick={() => {
+                    if (newCatLoading) return;
+                    newCatForm.setFieldValue('name', name);
+                    void submitNewCategory(name);
+                  }}
+                >
+                  {name}
+                </Tag>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        <Form form={newCatForm} layout="vertical">
+          <Form.Item
+            name="name"
+            label="Nome da categoria"
+            rules={[
+              { required: true, message: 'Informe o nome' },
+              { min: 2, message: 'Mínimo 2 caracteres' },
+            ]}
+          >
+            <Input placeholder="Ex.: Energia elétrica, Aluguel…" />
+          </Form.Item>
         </Form>
       </Modal>
     </div>

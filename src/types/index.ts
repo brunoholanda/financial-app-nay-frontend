@@ -542,6 +542,8 @@ export interface WorkspaceBill {
   amount: string;
   dueDate: string;
   alertDaysBefore: number;
+  isRecurring: boolean;
+  recurrenceEndDate: string | null;
   isPaid: boolean;
   paidAt: string | null;
   paidPaymentSource: PaymentSource | null;

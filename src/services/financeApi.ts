@@ -628,6 +628,8 @@ export async function createWorkspaceBill(payload: {
   amount: number;
   dueDate: string;
   alertDaysBefore?: number;
+  isRecurring?: boolean;
+  recurrenceEndDate?: string;
   notes?: string | null;
 }) {
   const { data } = await api.post<WorkspaceBill>('/bills', payload);
@@ -641,6 +643,8 @@ export async function updateWorkspaceBill(
     amount: number;
     dueDate: string;
     alertDaysBefore: number;
+    isRecurring: boolean;
+    recurrenceEndDate: string | null;
     notes: string | null;
   }>,
 ) {
@@ -663,5 +667,30 @@ export async function payWorkspaceBill(
   },
 ) {
   const { data } = await api.patch<WorkspaceBill>(`/bills/${id}/pay`, payload);
+  return data;
+}
+
+export type BillsEmailDigestResult = {
+  sent: boolean;
+  skipped: boolean;
+  reason?: string;
+  recipients: string[];
+  overdueCount: number;
+  dueTodayCount: number;
+  sends: Array<{
+    recipient: string;
+    masterName: string;
+    overdueCount: number;
+    dueTodayCount: number;
+    messageId?: string;
+    error?: string;
+  }>;
+};
+
+/** Dispara o digest de contas vencidas / vencem hoje (MASTER). */
+export async function sendBillsEmailDigest() {
+  const { data } = await api.post<BillsEmailDigestResult>(
+    '/bills/alerts/email-digest',
+  );
   return data;
 }
