@@ -3,6 +3,7 @@ import { BellOutlined } from '@ant-design/icons';
 import type { ReactElement } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useTheme } from 'styled-components';
 import { useAuthStore } from '../store/authStore';
 import { fetchInsuranceAlerts } from '../services/financeApi';
 import type { InsuranceAlertItem, InsuranceType } from '../types';
@@ -15,6 +16,7 @@ function isInsuranceType(k: string): k is InsuranceType {
 const POLL_MS = 5 * 60 * 1000;
 
 export function InsuranceAlertsBell(): ReactElement | null {
+  const theme = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const user = useAuthStore((s) => s.user);
@@ -77,6 +79,15 @@ export function InsuranceAlertsBell(): ReactElement | null {
     [navigate],
   );
 
+  const panelStyle = useMemo(
+    () => ({
+      background: theme.colors.card,
+      borderRadius: 8,
+      border: `1px solid ${theme.colors.border}`,
+    }),
+    [theme.colors.card, theme.colors.border],
+  );
+
   const dropdownContent = useMemo(() => {
     if (!total) {
       return (
@@ -85,10 +96,7 @@ export function InsuranceAlertsBell(): ReactElement | null {
             padding: 16,
             width: 340,
             maxWidth: '92vw',
-            background: '#fff',
-            borderRadius: 8,
-            boxShadow:
-              '0 6px 16px 0 rgba(0, 0, 0, 0.08), 0 3px 6px -4px rgba(0, 0, 0, 0.12)',
+            ...panelStyle,
           }}
         >
           <Typography.Text type="secondary">
@@ -110,17 +118,15 @@ export function InsuranceAlertsBell(): ReactElement | null {
         style={{
           width: 360,
           maxWidth: '94vw',
-          background: '#fff',
-          borderRadius: 8,
-          boxShadow:
-            '0 6px 16px 0 rgba(0, 0, 0, 0.08), 0 3px 6px -4px rgba(0, 0, 0, 0.12)',
+          ...panelStyle,
         }}
       >
         <div
           style={{
             padding: '10px 12px',
-            borderBottom: '1px solid #f0f0f0',
+            borderBottom: `1px solid ${theme.colors.border}`,
             fontWeight: 600,
+            color: theme.colors.text,
           }}
         >
           Alertas de seguros
@@ -168,7 +174,7 @@ export function InsuranceAlertsBell(): ReactElement | null {
         </div>
       </div>
     );
-  }, [items, total, goSeguros]);
+  }, [items, total, goSeguros, panelStyle, theme.colors.border, theme.colors.text]);
 
   if (!user || !workspaceReady) return null;
 
@@ -178,7 +184,7 @@ export function InsuranceAlertsBell(): ReactElement | null {
       placement="bottomRight"
       open={open}
       onOpenChange={setOpen}
-      dropdownRender={() => dropdownContent}
+      popupRender={() => dropdownContent}
     >
       <span
         style={{

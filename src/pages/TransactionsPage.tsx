@@ -961,7 +961,7 @@ export function TransactionsPage() {
                   icon={<UploadOutlined />}
                   onClick={() => setOfxImportOpen(true)}
                 >
-                  Importar OFX
+                  Importar extrato
                 </Button>
                 <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
                   Novo lançamento

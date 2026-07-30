@@ -1,15 +1,9 @@
 import 'styled-components';
+import type { AppThemeColors, ThemeMode } from '../theme/tokens';
 
 declare module 'styled-components' {
   export interface DefaultTheme {
-    colors: {
-      income: string;
-      expense: string;
-      surface: string;
-      card: string;
-      accent: string;
-      border: string;
-      textMuted: string;
-    };
+    mode: ThemeMode;
+    colors: AppThemeColors;
   }
 }

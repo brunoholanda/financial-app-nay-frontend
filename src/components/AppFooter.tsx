@@ -9,7 +9,9 @@ const Bar = styled.footer<{ $onHero?: boolean }>`
   padding: 12px 16px;
   border-top: 1px solid
     ${(p) =>
-      p.$onHero ? 'rgba(255, 255, 255, 0.2)' : p.theme.colors.border};
+      p.$onHero
+        ? 'rgba(255, 255, 255, 0.2)'
+        : p.theme.colors.border};
   background: ${(p) =>
     p.$onHero ? 'transparent' : p.theme.colors.card};
 `;
@@ -27,7 +29,9 @@ export function AppFooter({ variant = 'default' }: AppFooterProps) {
         type={onHero ? undefined : 'secondary'}
         style={{
           fontSize: 12,
-          ...(onHero ? { color: 'rgba(255, 255, 255, 0.82)' } : {}),
+          ...(onHero
+            ? { color: 'rgba(255, 255, 255, 0.82)' }
+            : undefined),
         }}
       >
         {LABEL}

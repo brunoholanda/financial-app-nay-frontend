@@ -26,6 +26,10 @@ export interface AuthUser {
   workspaceId: string | null;
   /** Apenas relevante para perfil USER; MASTER costuma ser sempre ativo. */
   isActive?: boolean;
+  /** E-mail diário de contas vencidas / que vencem hoje. */
+  emailNotifyBills?: boolean;
+  /** E-mail diário de seguros vencidos / a vencer. */
+  emailNotifyInsurances?: boolean;
 }
 
 export interface Workspace {

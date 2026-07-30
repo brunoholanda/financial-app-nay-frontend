@@ -22,6 +22,7 @@ import { DocumentosPage } from '../pages/DocumentosPage';
 import { SegurosPage } from '../pages/SegurosPage';
 import { ContasPage } from '../pages/ContasPage';
 import { OcultoPage } from '../pages/OcultoPage';
+import { SettingsPage } from '../pages/SettingsPage';
 
 export function AppRoutes() {
   return (
@@ -50,6 +51,7 @@ export function AppRoutes() {
             <Route path="workspaces" element={<WorkspacesPage />} />
             <Route path="workspaces/create" element={<WorkspaceCreatePage />} />
             <Route path="workspaces/:id" element={<WorkspaceDetailPage />} />
+            <Route path="configuracoes" element={<SettingsPage />} />
 
             <Route element={<RequireWorkspace />}>
               <Route path="categories" element={<CategoriesPage />} />

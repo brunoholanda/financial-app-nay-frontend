@@ -111,7 +111,7 @@ export function OfxImportModal({ open, onClose, onSuccess }: Props) {
 
   const loadPreview = async () => {
     if (!file) {
-      message.warning('Selecione um arquivo .ofx ou .qfx');
+      message.warning('Selecione um arquivo .ofx, .qfx ou .csv');
       return;
     }
     if (!accountId) {
@@ -289,7 +289,7 @@ export function OfxImportModal({ open, onClose, onSuccess }: Props) {
     <>
       <Modal
         open={open}
-        title="Importar extrato OFX"
+        title="Importar extrato (OFX / CSV)"
         width={960}
         destroyOnClose
         onCancel={onClose}
@@ -340,10 +340,10 @@ export function OfxImportModal({ open, onClose, onSuccess }: Props) {
         {step === 0 && (
           <Space direction="vertical" style={{ width: '100%' }} size="middle">
             <div>
-              <Typography.Text strong>Arquivo OFX</Typography.Text>
+              <Typography.Text strong>Arquivo OFX ou CSV</Typography.Text>
               <div style={{ marginTop: 8 }}>
                 <Upload
-                  accept=".ofx,.qfx"
+                  accept=".ofx,.qfx,.csv"
                   maxCount={1}
                   beforeUpload={(f) => {
                     setFile(f);
@@ -362,7 +362,9 @@ export function OfxImportModal({ open, onClose, onSuccess }: Props) {
                       : []
                   }
                 >
-                  <Button icon={<UploadOutlined />}>Selecionar .ofx / .qfx</Button>
+                  <Button icon={<UploadOutlined />}>
+                    Selecionar .ofx / .qfx / .csv
+                  </Button>
                 </Upload>
               </div>
             </div>
@@ -434,9 +436,10 @@ export function OfxImportModal({ open, onClose, onSuccess }: Props) {
             </Space>
 
             <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
-              No próximo passo você poderá desmarcar linhas e ajustar categoria
-              ou título. Movimentações já importadas (mesmo FITID) ficam
-              bloqueadas.
+              CSV: use cabeçalhos como Data, Título/Histórico e Valor (sinal
+              negativo = despesa), ou Débito/Crédito. Delimitador «;» ou «,».
+              No próximo passo você pode desmarcar linhas e ajustar categoria
+              ou título. Já importados (mesmo ID) ficam bloqueados.
             </Typography.Paragraph>
           </Space>
         )}

@@ -1,3 +1,4 @@
+import { Typography } from 'antd';
 import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
@@ -61,7 +62,16 @@ export function RequireWorkspace() {
     return <Outlet />;
   }
   if (!activeWorkspaceId) {
-    return <Navigate to="/workspaces" replace />;
+    return (
+      <div style={{ textAlign: 'center', padding: '48px 16px' }}>
+        <Typography.Title level={4} style={{ marginBottom: 8 }}>
+          Selecione um espaço de gestão
+        </Typography.Title>
+        <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
+          Escolha no modal em qual espaço deseja trabalhar para continuar.
+        </Typography.Paragraph>
+      </div>
+    );
   }
   return <Outlet />;
 }

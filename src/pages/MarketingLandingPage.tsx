@@ -516,20 +516,111 @@ const BandInner = styled.div`
 `;
 
 const Footer = styled.footer`
-  padding: 36px clamp(16px, 4vw, 48px) 44px;
-  background: #e8eeea;
-  border-top: 1px solid rgba(15, 39, 77, 0.08);
-  text-align: center;
-  color: #5a6b7d;
-  font-size: 0.84rem;
+  background: #0f274d;
+  color: rgba(255, 255, 255, 0.72);
+  padding: clamp(48px, 7vw, 72px) clamp(16px, 4vw, 48px) 28px;
+`;
+
+const FooterInner = styled.div`
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  display: grid;
+  gap: 36px;
+
+  @media (min-width: 760px) {
+    grid-template-columns: 1.4fr 1fr 1fr;
+    gap: 48px;
+    align-items: start;
+  }
+`;
+
+const FooterBrand = styled.div`
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 700;
+  font-size: 1.55rem;
+  letter-spacing: -0.03em;
+  color: #fff;
+  line-height: 1.15;
+`;
+
+const FooterLead = styled.p`
+  margin: 12px 0 0;
+  max-width: 32ch;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.62);
+`;
+
+const FooterColTitle = styled.h3`
+  margin: 0 0 14px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.42);
+`;
+
+const FooterLinkList = styled.ul`
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+`;
+
+const FooterLink = styled.a`
+  color: rgba(255, 255, 255, 0.82);
+  text-decoration: none;
+  font-size: 0.95rem;
+  transition: color 0.2s ease;
+
+  &:hover {
+    color: #fff;
+  }
+`;
+
+const FooterMail = styled.a`
+  display: inline-block;
+  color: #fff;
+  text-decoration: none;
+  font-size: 1.02rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.28);
+  padding-bottom: 2px;
+  transition:
+    border-color 0.2s ease,
+    color 0.2s ease;
+
+  &:hover {
+    color: #fff;
+    border-bottom-color: #1a936f;
+  }
+`;
+
+const FooterMeta = styled.p`
+  margin: 10px 0 0;
+  font-size: 0.88rem;
   line-height: 1.55;
+  color: rgba(255, 255, 255, 0.5);
+`;
+
+const FooterBottom = styled.div`
+  width: min(1120px, 100%);
+  margin: 40px auto 0;
+  padding-top: 22px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.42);
 
   p {
     margin: 0;
-  }
-
-  p + p {
-    margin-top: 6px;
   }
 `;
 
@@ -866,10 +957,52 @@ export function MarketingLandingPage() {
       </SectionShell>
 
       <Footer>
-        <p>Holanda Desenvolvimento de Software ME 50.509.731/0001-35</p>
-        <p>
-          Copyright© Holanda Dev Software 2026. Todos os direitos reservados.
-        </p>
+        <FooterInner>
+          <div>
+            <FooterBrand>Financeiro</FooterBrand>
+            <FooterLead>
+              Painel multi-espaço para caixa, vencimentos, seguros e
+              investimentos — com clareza no dia a dia.
+            </FooterLead>
+          </div>
+
+          <div>
+            <FooterColTitle>Navegação</FooterColTitle>
+            <FooterLinkList>
+              <li>
+                <FooterLink href="#para-quem">Para quem é</FooterLink>
+              </li>
+              <li>
+                <FooterLink href="#funcionalidades">Funcionalidades</FooterLink>
+              </li>
+              <li>
+                <FooterLink href="#como-funciona">Como funciona</FooterLink>
+              </li>
+              <li>
+                <FooterLink as={Link} to="/login">
+                  Entrar
+                </FooterLink>
+              </li>
+            </FooterLinkList>
+          </div>
+
+          <div>
+            <FooterColTitle>Contato</FooterColTitle>
+            <FooterMail href="mailto:contato@brunoholanda.com">
+              contato@brunoholanda.com
+            </FooterMail>
+            <FooterMeta>
+              Holanda Desenvolvimento de Software
+              <br />
+              CNPJ 50.509.731/0001-35
+            </FooterMeta>
+          </div>
+        </FooterInner>
+
+        <FooterBottom>
+          <p>© 2026 Holanda Dev Software. Todos os direitos reservados.</p>
+          <p>financial.brunoholanda.com</p>
+        </FooterBottom>
       </Footer>
     </Page>
   );

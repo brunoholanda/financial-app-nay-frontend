@@ -41,6 +41,22 @@ export async function login(email: string, password: string) {
   return data;
 }
 
+export async function fetchAuthMe() {
+  const { data } = await api.get<AuthUser>('/auth/me');
+  return data;
+}
+
+export async function updateNotificationPrefs(payload: {
+  emailNotifyBills?: boolean;
+  emailNotifyInsurances?: boolean;
+}) {
+  const { data } = await api.patch<AuthUser>(
+    '/auth/me/notification-prefs',
+    payload,
+  );
+  return data;
+}
+
 export async function fetchWorkspaces() {
   const { data } = await api.get<Workspace[]>('/workspaces');
   return data;
@@ -694,6 +710,31 @@ export type BillsEmailDigestResult = {
 export async function sendBillsEmailDigest() {
   const { data } = await api.post<BillsEmailDigestResult>(
     '/bills/alerts/email-digest',
+  );
+  return data;
+}
+
+export type InsurancesEmailDigestResult = {
+  sent: boolean;
+  skipped: boolean;
+  reason?: string;
+  recipients: string[];
+  expiredCount: number;
+  soonCount: number;
+  sends: Array<{
+    recipient: string;
+    masterName: string;
+    expiredCount: number;
+    soonCount: number;
+    messageId?: string;
+    error?: string;
+  }>;
+};
+
+/** Dispara o digest de seguros vencidos / a vencer (MASTER). */
+export async function sendInsurancesEmailDigest() {
+  const { data } = await api.post<InsurancesEmailDigestResult>(
+    '/insurances/alerts/email-digest',
   );
   return data;
 }

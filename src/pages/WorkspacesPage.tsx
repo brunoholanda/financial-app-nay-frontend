@@ -105,15 +105,20 @@ export function WorkspacesPage() {
                 w.id !== activeWorkspaceId ? (
                   <Button
                     key="use"
-                    type="link"
+                    size="small"
                     onClick={() => useWorkspace(w.id)}
                   >
                     Usar
                   </Button>
                 ) : null,
-                <Link key="open" to={`/workspaces/${w.id}`}>
+                <Button
+                  key="open"
+                  type="primary"
+                  size="small"
+                  onClick={() => navigate(`/workspaces/${w.id}`)}
+                >
                   Abrir <RightOutlined />
-                </Link>,
+                </Button>,
               ].filter(Boolean)}
             >
               <List.Item.Meta

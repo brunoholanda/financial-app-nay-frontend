@@ -2,6 +2,7 @@ import { Button, Modal, Typography } from 'antd';
 import { ReadOutlined } from '@ant-design/icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { pickPhraseForLocalDate } from '../data/motivationPhrases';
+import { useAuthStore } from '../store/authStore';
 
 const STORAGE_KEY = 'financeiro.dailyMotivation.lastShownYmd';
 const SKIP_KEY = 'financeiro.dailyMotivation.skip';
@@ -41,18 +42,24 @@ function rememberSkipForever(): void {
 }
 
 /**
- * Abre no máximo uma vez por dia, com pequeno atraso para não bloquear o primeiro clique.
+ * Abre no máximo uma vez por dia, depois que o MASTER já escolheu o espaço.
  */
 export function DailyMotivationModal() {
+  const user = useAuthStore((s) => s.user);
+  const activeWorkspaceId = useAuthStore((s) => s.activeWorkspaceId);
+  const workspaceReady =
+    user?.role === 'USER' ||
+    (user?.role === 'MASTER' && Boolean(activeWorkspaceId));
+
   const [open, setOpen] = useState(false);
   const todayYmd = useMemo(() => localCalendarYmd(), []);
   const phrase = useMemo(() => pickPhraseForLocalDate(todayYmd), [todayYmd]);
 
   useEffect(() => {
-    if (!shouldOpenForToday()) return;
-    const t = window.setTimeout(() => setOpen(true), 1200);
+    if (!workspaceReady || !shouldOpenForToday()) return;
+    const t = window.setTimeout(() => setOpen(true), 800);
     return () => window.clearTimeout(t);
-  }, []);
+  }, [workspaceReady]);
 
   const finish = useCallback(() => {
     rememberShownToday();
@@ -110,7 +117,12 @@ export function DailyMotivationModal() {
       </Typography.Paragraph>
       <Typography.Text
         type="secondary"
-        style={{ display: 'block', marginTop: 16, fontSize: 12, textAlign: 'center' }}
+        style={{
+          display: 'block',
+          marginTop: 16,
+          fontSize: 12,
+          textAlign: 'center',
+        }}
       >
         Uma nova mensagem aparece a cada novo dia ao abrir o sistema.
       </Typography.Text>

@@ -2,12 +2,14 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { AuthUser } from '../types';
 import { isJwtExpired } from '../utils/jwt';
+import { useWorkspacePrefsStore } from './workspacePrefsStore';
 
 interface AuthState {
   token: string | null;
   user: AuthUser | null;
   activeWorkspaceId: string | null;
   setSession: (token: string, user: AuthUser) => void;
+  setUser: (user: AuthUser) => void;
   setActiveWorkspace: (id: string | null) => void;
   logout: () => void;
   /** Limpa sessão se o JWT já expirou. Retorna true se deslogou. */
@@ -23,13 +25,22 @@ export const useAuthStore = create<AuthState>()(
       activeWorkspaceId: null,
       setSession: (token, user) =>
         set(() => {
-          const ws = user.role === 'USER' ? user.workspaceId : null;
+          if (user.role === 'USER') {
+            return {
+              token,
+              user,
+              activeWorkspaceId: user.workspaceId,
+            };
+          }
+          const preferred =
+            useWorkspacePrefsStore.getState().getDefaultWorkspaceId(user.id);
           return {
             token,
             user,
-            activeWorkspaceId: ws,
+            activeWorkspaceId: preferred,
           };
         }),
+      setUser: (user) => set({ user }),
       setActiveWorkspace: (activeWorkspaceId) => set({ activeWorkspaceId }),
       logout: () =>
         set({ token: null, user: null, activeWorkspaceId: null }),
