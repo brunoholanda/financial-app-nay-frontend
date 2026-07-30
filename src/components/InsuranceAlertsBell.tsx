@@ -64,10 +64,18 @@ export function InsuranceAlertsBell(): ReactElement | null {
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [workspaceReady, load]);
 
-  const goSeguros = useCallback(() => {
-    setOpen(false);
-    navigate('/seguros');
-  }, [navigate]);
+  const goSeguros = useCallback(
+    (opts?: { alert?: string; highlight?: string }) => {
+      setOpen(false);
+      const params = new URLSearchParams();
+      if (opts?.alert !== undefined) params.set('alert', opts.alert);
+      else params.set('alert', '1');
+      if (opts?.highlight) params.set('highlight', opts.highlight);
+      const q = params.toString();
+      navigate(q ? `/seguros?${q}` : '/seguros');
+    },
+    [navigate],
+  );
 
   const dropdownContent = useMemo(() => {
     if (!total) {
@@ -86,7 +94,12 @@ export function InsuranceAlertsBell(): ReactElement | null {
           <Typography.Text type="secondary">
             Nenhum seguro com vencimento próximo ou vencido neste espaço.
           </Typography.Text>
-          <Button type="link" block style={{ marginTop: 8 }} onClick={goSeguros}>
+          <Button
+            type="link"
+            block
+            style={{ marginTop: 8 }}
+            onClick={() => goSeguros({ alert: '1' })}
+          >
             Abrir área de seguros
           </Button>
         </div>
@@ -119,7 +132,9 @@ export function InsuranceAlertsBell(): ReactElement | null {
             renderItem={(it) => (
               <List.Item
                 style={{ padding: '8px 12px', cursor: 'pointer' }}
-                onClick={goSeguros}
+                onClick={() =>
+                  goSeguros({ alert: '1', highlight: it.id })
+                }
               >
                 <List.Item.Meta
                   title={
@@ -147,7 +162,7 @@ export function InsuranceAlertsBell(): ReactElement | null {
           />
         </div>
         <div style={{ padding: '4px 8px 10px' }}>
-          <Button type="link" block onClick={goSeguros}>
+          <Button type="link" block onClick={() => goSeguros({ alert: '1' })}>
             Ver todos os seguros
           </Button>
         </div>

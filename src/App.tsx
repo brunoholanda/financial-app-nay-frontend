@@ -3,6 +3,7 @@ import ptBR from 'antd/locale/pt_BR';
 import { BrowserRouter } from 'react-router-dom';
 import { ThemeProvider } from 'styled-components';
 import { AppRoutes } from './routes/AppRoutes';
+import { SearchConsoleMeta } from './components/SearchConsoleMeta';
 
 const styledTheme = {
   colors: {
@@ -30,6 +31,7 @@ export default function App() {
         }}
       >
         <AntApp>
+          <SearchConsoleMeta />
           <BrowserRouter>
             <AppRoutes />
           </BrowserRouter>

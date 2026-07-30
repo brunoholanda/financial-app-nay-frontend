@@ -65,10 +65,18 @@ export function BillsAlertsBell(): ReactElement | null {
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [workspaceReady, load]);
 
-  const goContas = useCallback(() => {
-    setOpen(false);
-    navigate('/contas');
-  }, [navigate]);
+  const goContas = useCallback(
+    (opts?: { status?: string; highlight?: string }) => {
+      setOpen(false);
+      const params = new URLSearchParams();
+      if (opts?.status) params.set('status', opts.status);
+      else params.set('status', 'open');
+      if (opts?.highlight) params.set('highlight', opts.highlight);
+      const q = params.toString();
+      navigate(q ? `/contas?${q}` : '/contas');
+    },
+    [navigate],
+  );
 
   const dropdownContent = useMemo(() => {
     if (!total) {
@@ -87,7 +95,12 @@ export function BillsAlertsBell(): ReactElement | null {
           <Typography.Text type="secondary">
             Nenhuma conta em aberto com alerta de vencimento.
           </Typography.Text>
-          <Button type="link" block style={{ marginTop: 8 }} onClick={goContas}>
+          <Button
+            type="link"
+            block
+            style={{ marginTop: 8 }}
+            onClick={() => goContas({ status: 'open' })}
+          >
             Abrir contas a pagar
           </Button>
         </div>
@@ -120,7 +133,17 @@ export function BillsAlertsBell(): ReactElement | null {
             renderItem={(it) => (
               <List.Item
                 style={{ padding: '8px 12px', cursor: 'pointer' }}
-                onClick={goContas}
+                onClick={() =>
+                  goContas({
+                    status:
+                      it.status === 'OVERDUE'
+                        ? 'overdue'
+                        : it.status === 'DUE_TODAY'
+                          ? 'due_today'
+                          : 'soon',
+                    highlight: it.id,
+                  })
+                }
               >
                 <List.Item.Meta
                   title={
@@ -155,7 +178,7 @@ export function BillsAlertsBell(): ReactElement | null {
           />
         </div>
         <div style={{ padding: '4px 8px 10px' }}>
-          <Button type="link" block onClick={goContas}>
+          <Button type="link" block onClick={() => goContas({ status: 'open' })}>
             Ver todas as contas
           </Button>
         </div>

@@ -7,7 +7,6 @@ import {
   Select,
   Space,
   Table,
-  Typography,
   Tag,
   Popconfirm,
 } from 'antd';
@@ -27,6 +26,16 @@ import {
   PlusOutlined,
 } from '@ant-design/icons';
 import { detachPromise } from '../utils/detachPromise';
+import { PageHeader } from '../components/PageHeader';
+import { AppEmpty } from '../components/AppEmpty';
+import {
+  CATEGORY_SORT_FIELDS,
+  compareText,
+  onTableSortChange,
+  sanitizeListSort,
+  sortOrderForColumn,
+  type TableSortState,
+} from '../utils/tableSort';
 
 interface CatForm {
   name: string;
@@ -37,6 +46,7 @@ export function CategoriesPage() {
   const { message } = App.useApp();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof fetchCategories>>>([]);
   const [loading, setLoading] = useState(false);
+  const [sort, setSort] = useState<TableSortState | undefined>();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form] = Form.useForm<CatForm>();
@@ -44,13 +54,13 @@ export function CategoriesPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setRows(await fetchCategories());
+      setRows(await fetchCategories(sanitizeListSort(sort, CATEGORY_SORT_FIELDS)));
     } catch {
       /* interceptor */
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [sort]);
 
   useEffect(() => {
     detachPromise(load());
@@ -83,11 +93,19 @@ export function CategoriesPage() {
   };
 
   const columns: ColumnsType<(typeof rows)[number]> = [
-    { title: 'Nome', dataIndex: 'name', key: 'name' },
+    {
+      title: 'Nome',
+      dataIndex: 'name',
+      key: 'name',
+      sorter: (a, b) => compareText(a.name, b.name),
+      sortOrder: sortOrderForColumn(sort, 'name'),
+    },
     {
       title: 'Tipo',
       dataIndex: 'type',
       key: 'type',
+      sorter: (a, b) => compareText(a.type, b.type),
+      sortOrder: sortOrderForColumn(sort, 'type'),
       render: (t: LedgerType) => (
         <Tag color={t === 'INCOME' ? 'green' : 'red'}>
           {t === 'INCOME' ? 'Receita' : 'Despesa'}
@@ -127,28 +145,36 @@ export function CategoriesPage() {
 
   return (
     <div>
-      <Space
-        style={{
-          width: '100%',
-          justifyContent: 'space-between',
-          marginBottom: 16,
-        }}
-      >
-        <Typography.Title level={4} style={{ margin: 0 }}>
-          Categorias
-        </Typography.Title>
-        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-          Nova categoria
-        </Button>
-      </Space>
+      <PageHeader
+        title="Categorias"
+        description="Organize receitas e despesas do espaço ativo."
+        extra={
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            Nova categoria
+          </Button>
+        }
+      />
       <Card>
         <Table
           rowKey="id"
           loading={loading}
           dataSource={rows}
           columns={columns}
+          size="middle"
+          pagination={{
+            pageSize: 20,
+            showSizeChanger: true,
+            showTotal: (t) => `${t} item(s)`,
+          }}
+          onChange={onTableSortChange(setSort)}
           locale={{
-            emptyText: 'Nenhuma categoria cadastrada.',
+            emptyText: (
+              <AppEmpty
+                description="Nenhuma categoria cadastrada."
+                actionLabel="Nova categoria"
+                onAction={openCreate}
+              />
+            ),
           }}
         />
       </Card>

@@ -56,6 +56,14 @@ import {
   yieldTypeLabel,
 } from '../data/investmentTaxonomy';
 import { detachPromise } from '../utils/detachPromise';
+import {
+  compareDate,
+  compareNumber,
+  compareText,
+} from '../utils/tableSort';
+import { PageHeader } from '../components/PageHeader';
+import { AppEmpty } from '../components/AppEmpty';
+import { MoneyInput } from '../components/MoneyInput';
 
 function brl(n: string | number) {
   const v = typeof n === 'number' ? n : Number.parseFloat(String(n));
@@ -108,13 +116,15 @@ export function InvestmentDetailPage() {
     {
       title: 'Data',
       dataIndex: 'date',
-      key: 'd',
+      key: 'date',
+      sorter: (a, b) => compareDate(a.date, b.date),
       render: (d: string) => dayjs(d).format('DD/MM/YYYY'),
     },
     {
       title: 'Tipo',
       dataIndex: 'kind',
-      key: 'k',
+      key: 'kind',
+      sorter: (a, b) => compareText(a.kind, b.kind),
       render: (k: string) =>
         k === 'APORTE' ? (
           <Tag color="green">Aporte</Tag>
@@ -125,7 +135,8 @@ export function InvestmentDetailPage() {
     {
       title: 'Valor',
       dataIndex: 'amount',
-      key: 'v',
+      key: 'amount',
+      sorter: (a, b) => compareNumber(a.amount, b.amount),
       render: (a: string) => brl(a),
     },
   ];
@@ -134,19 +145,22 @@ export function InvestmentDetailPage() {
     {
       title: 'Data',
       dataIndex: 'date',
-      key: 'd',
+      key: 'date',
+      sorter: (a, b) => compareDate(a.date, b.date),
       render: (d: string) => dayjs(d).format('DD/MM/YYYY'),
     },
     {
       title: 'Valor',
       dataIndex: 'value',
-      key: 'v',
+      key: 'value',
+      sorter: (a, b) => compareNumber(a.value, b.value),
       render: (x: string) => brl(x),
     },
     {
       title: 'Rendimento diário',
       dataIndex: 'dailyYield',
-      key: 'dy',
+      key: 'dailyYield',
+      sorter: (a, b) => compareNumber(a.dailyYield, b.dailyYield),
       render: (x: string | null) => x ?? '—',
     },
   ];
@@ -270,21 +284,32 @@ export function InvestmentDetailPage() {
 
   return (
     <div style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}>
-      <Space style={{ marginBottom: 16 }} wrap>
-        <Link to="/investments">
-          <Button icon={<ArrowLeftOutlined />}>Voltar aos investimentos</Button>
-        </Link>
-        {master && row && (
-          <>
-            <Button icon={<EditOutlined />} type="primary" onClick={openEdit}>
-              Editar
+      <PageHeader
+        title={row?.name ?? 'Investimento'}
+        description={
+          <Link to="/investments">
+            <Button type="link" icon={<ArrowLeftOutlined />} style={{ padding: 0 }}>
+              Voltar aos investimentos
             </Button>
-            <Button danger icon={<DeleteOutlined />} onClick={onDelete}>
-              Excluir
-            </Button>
-          </>
-        )}
-      </Space>
+          </Link>
+        }
+        extra={
+          master && row ? (
+            <Space wrap>
+              <Button icon={<EditOutlined />} type="primary" onClick={openEdit}>
+                Editar
+              </Button>
+              <Button type="primary" onClick={() => setCfOpen('APORTE')}>
+                Aporte
+              </Button>
+              <Button onClick={() => setCfOpen('RESGATE')}>Resgate</Button>
+              <Button danger icon={<DeleteOutlined />} onClick={onDelete}>
+                Excluir
+              </Button>
+            </Space>
+          ) : undefined
+        }
+      />
 
       {loading && !row && (
         <Typography.Paragraph type="secondary">
@@ -297,10 +322,6 @@ export function InvestmentDetailPage() {
 
       {row && (
         <>
-          <Typography.Title level={4} style={{ marginTop: 0 }}>
-            {row.name}
-          </Typography.Title>
-
           <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
             <Col xs={24} sm={8}>
               <Card size="small">
@@ -382,12 +403,6 @@ export function InvestmentDetailPage() {
 
           {master && (
             <Space wrap style={{ marginBottom: 12 }}>
-              <Button type="primary" onClick={() => setCfOpen('APORTE')}>
-                Registrar aporte
-              </Button>
-              <Button onClick={() => setCfOpen('RESGATE')}>
-                Registrar resgate
-              </Button>
               <Button icon={<PlusOutlined />} onClick={() => setYhOpen(true)}>
                 Novo ponto no histórico de rendimento
               </Button>
@@ -397,26 +412,49 @@ export function InvestmentDetailPage() {
           <Typography.Title level={5}>Aportes e resgates</Typography.Title>
           <Table
             rowKey="id"
-            size="small"
+            size="middle"
             columns={cfColumns}
             dataSource={[...txs].sort((a, b) => b.date.localeCompare(a.date))}
-            pagination={false}
+            pagination={{
+              pageSize: 20,
+              showSizeChanger: true,
+              showTotal: (t) => `${t} item(s)`,
+            }}
             scroll={{ x: 'max-content' }}
-            locale={{ emptyText: 'Nenhuma movimentação.' }}
+            locale={{
+              emptyText: (
+                <AppEmpty
+                  description="Nenhuma movimentação."
+                  actionLabel={master ? 'Registrar aporte' : undefined}
+                  onAction={master ? () => setCfOpen('APORTE') : undefined}
+                />
+              ),
+            }}
             style={{ marginBottom: 24 }}
           />
 
           <Typography.Title level={5}>Histórico de rendimento</Typography.Title>
           <Table
             rowKey="id"
-            size="small"
+            size="middle"
             columns={yhColumns}
             dataSource={[...yh].reverse()}
-            pagination={false}
+            pagination={{
+              pageSize: 20,
+              showSizeChanger: true,
+              showTotal: (t) => `${t} item(s)`,
+            }}
             scroll={{ x: 'max-content' }}
             locale={{
-              emptyText:
-                'Sem registros. Adicione datas e valores para acompanhar ganhos.',
+              emptyText: (
+                <AppEmpty
+                  description="Sem registros. Adicione datas e valores para acompanhar ganhos."
+                  actionLabel={
+                    master ? 'Novo ponto no histórico' : undefined
+                  }
+                  onAction={master ? () => setYhOpen(true) : undefined}
+                />
+              ),
             }}
           />
 
@@ -450,12 +488,7 @@ export function InvestmentDetailPage() {
                 label="Valor"
                 rules={[{ required: true }]}
               >
-                <InputNumber
-                  min={0}
-                  step={1}
-                  addonBefore="R$"
-                  style={{ width: '100%' }}
-                />
+                <MoneyInput step={1} />
               </Form.Item>
             </Form>
           </Modal>
@@ -484,12 +517,7 @@ export function InvestmentDetailPage() {
                 label="Valor da posição nesta data"
                 rules={[{ required: true }]}
               >
-                <InputNumber
-                  min={0}
-                  step={100}
-                  addonBefore="R$"
-                  style={{ width: '100%' }}
-                />
+                <MoneyInput step={100} />
               </Form.Item>
               <Form.Item
                 name="dailyYield"
@@ -545,22 +573,14 @@ export function InvestmentDetailPage() {
                 label="Valor investido"
                 rules={[{ required: true }]}
               >
-                <InputNumber
-                  min={0}
-                  addonBefore="R$"
-                  style={{ width: '100%' }}
-                />
+                <MoneyInput />
               </Form.Item>
               <Form.Item
                 name="currentAmount"
                 label="Valor atual"
                 rules={[{ required: true }]}
               >
-                <InputNumber
-                  min={0}
-                  addonBefore="R$"
-                  style={{ width: '100%' }}
-                />
+                <MoneyInput />
               </Form.Item>
               <Form.Item
                 name="yieldType"

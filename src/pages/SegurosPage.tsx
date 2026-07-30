@@ -15,6 +15,8 @@ import {
   Tag,
   Typography,
   Popconfirm,
+  Segmented,
+  Statistic,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -26,6 +28,7 @@ import {
 import { App } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type {
   InsurancePaymentMode,
   InsuranceType,
@@ -43,6 +46,19 @@ import {
 } from '../services/financeApi';
 import { detachPromise } from '../utils/detachPromise';
 import { useAuthStore } from '../store/authStore';
+import { PageHeader } from '../components/PageHeader';
+import { AppEmpty } from '../components/AppEmpty';
+import { MoneyInput } from '../components/MoneyInput';
+import {
+  INSURANCE_SORT_FIELDS,
+  compareDate,
+  compareNumber,
+  compareText,
+  onTableSortChange,
+  sanitizeListSort,
+  sortOrderForColumn,
+  type TableSortState,
+} from '../utils/tableSort';
 
 function formatBRL(n: string | number) {
   const v = typeof n === 'number' ? n : Number.parseFloat(n);
@@ -76,6 +92,7 @@ function calendarDaysUntil(fromYmd: string, endYmd: string): number {
 }
 
 type RowStatus = 'ok' | 'soon' | 'expired';
+type StatusFilter = 'all' | 'alert' | 'ok' | 'expired';
 
 function rowStatus(
   r: WorkspaceInsurance,
@@ -87,6 +104,17 @@ function rowStatus(
   const windowStart = addDaysToYmd(end, -r.alertDaysBefore);
   if (today >= windowStart) return { status: 'soon', daysLeft };
   return { status: 'ok', daysLeft };
+}
+
+function parseStatusFilter(
+  alert: string | null,
+  status: string | null,
+): StatusFilter {
+  if (status === 'all' || status === 'alert' || status === 'ok' || status === 'expired') {
+    return status;
+  }
+  if (alert === '1') return 'alert';
+  return 'all';
 }
 
 interface InsuranceFormValues {
@@ -114,9 +142,17 @@ export function SegurosPage() {
   const { message } = App.useApp();
   const role = useAuthStore((s) => s.user?.role);
   const isMaster = role === 'MASTER';
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [rows, setRows] = useState<WorkspaceInsurance[]>([]);
   const [loading, setLoading] = useState(false);
+  const [sort, setSort] = useState<TableSortState | undefined>();
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(() =>
+    parseStatusFilter(searchParams.get('alert'), searchParams.get('status')),
+  );
+  const [highlightId, setHighlightId] = useState<string | null>(
+    () => searchParams.get('highlight'),
+  );
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form] = Form.useForm<InsuranceFormValues>();
@@ -126,19 +162,80 @@ export function SegurosPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setRows(await fetchInsurances());
+      setRows(await fetchInsurances(sanitizeListSort(sort, INSURANCE_SORT_FIELDS)));
     } catch {
       /* interceptor */
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [sort]);
 
   useEffect(() => {
     detachPromise(load());
   }, [load]);
 
+  useEffect(() => {
+    setStatusFilter(
+      parseStatusFilter(searchParams.get('alert'), searchParams.get('status')),
+    );
+    setHighlightId(searchParams.get('highlight'));
+  }, [searchParams]);
+
   const today = useMemo(() => todayLocalYmd(), []);
+
+  useEffect(() => {
+    if (!highlightId) return;
+    const t = window.setTimeout(() => {
+      document
+        .querySelector(`[data-row-key="${highlightId}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [highlightId, rows, statusFilter]);
+
+  const summary = useMemo(() => {
+    let alert = 0;
+    let expired = 0;
+    let soon = 0;
+    for (const r of rows) {
+      const { status } = rowStatus(r, today);
+      if (status === 'expired') {
+        expired += 1;
+        alert += 1;
+      } else if (status === 'soon') {
+        soon += 1;
+        alert += 1;
+      }
+    }
+    return { alert, expired, soon };
+  }, [rows, today]);
+
+  const filteredRows = useMemo(() => {
+    return rows.filter((r) => {
+      const { status } = rowStatus(r, today);
+      if (statusFilter === 'all') return true;
+      if (statusFilter === 'alert') return status === 'soon' || status === 'expired';
+      if (statusFilter === 'ok') return status === 'ok';
+      if (statusFilter === 'expired') return status === 'expired';
+      return true;
+    });
+  }, [rows, statusFilter, today]);
+
+  const setFilter = (v: StatusFilter) => {
+    setStatusFilter(v);
+    const next = new URLSearchParams(searchParams);
+    if (v === 'alert') {
+      next.set('alert', '1');
+      next.delete('status');
+    } else {
+      next.delete('alert');
+      if (v === 'all') next.delete('status');
+      else next.set('status', v);
+    }
+    next.delete('highlight');
+    setHighlightId(null);
+    setSearchParams(next, { replace: true });
+  };
 
   const openCreate = () => {
     setEditingId(null);
@@ -237,28 +334,52 @@ export function SegurosPage() {
     detachPromise(load());
   };
 
+  const insuranceStatusRank = (r: WorkspaceInsurance) => {
+    const { status } = rowStatus(r, today);
+    if (status === 'expired') return 0;
+    if (status === 'soon') return 1;
+    return 2;
+  };
+
   const columns: ColumnsType<WorkspaceInsurance> = [
-    { title: 'Título', dataIndex: 'title', key: 'title', width: 180 },
+    {
+      title: 'Título',
+      dataIndex: 'title',
+      key: 'title',
+      width: 180,
+      sorter: (a, b) => compareText(a.title, b.title),
+      sortOrder: sortOrderForColumn(sort, 'title'),
+    },
     {
       title: 'Tipo',
       dataIndex: 'insuranceType',
-      key: 'type',
+      key: 'insuranceType',
       width: 200,
       ellipsis: true,
+      sorter: (a, b) =>
+        compareText(
+          INSURANCE_TYPE_LABELS[a.insuranceType] ?? a.insuranceType,
+          INSURANCE_TYPE_LABELS[b.insuranceType] ?? b.insuranceType,
+        ),
+      sortOrder: sortOrderForColumn(sort, 'insuranceType'),
       render: (t: InsuranceType) => INSURANCE_TYPE_LABELS[t] ?? t,
     },
     {
       title: 'Seguradora',
       dataIndex: 'insurerName',
-      key: 'insurer',
+      key: 'insurerName',
       ellipsis: true,
+      sorter: (a, b) => compareText(a.insurerName, b.insurerName),
+      sortOrder: sortOrderForColumn(sort, 'insurerName'),
       render: (t: string | null) => t || '—',
     },
     {
       title: 'Prêmio',
       dataIndex: 'premiumTotal',
-      key: 'premium',
+      key: 'premiumTotal',
       width: 120,
+      sorter: (a, b) => compareNumber(a.premiumTotal, b.premiumTotal),
+      sortOrder: sortOrderForColumn(sort, 'premiumTotal'),
       render: (t: string, r) => (
         <span>
           {formatBRL(t)}
@@ -270,8 +391,12 @@ export function SegurosPage() {
     },
     {
       title: 'Vigência',
-      key: 'vig',
+      key: 'validityEnd',
       width: 190,
+      sorter: (a, b) =>
+        compareDate(a.validityStart, b.validityStart) ||
+        compareDate(a.validityEnd, b.validityEnd),
+      sortOrder: sortOrderForColumn(sort, 'validityEnd'),
       render: (_, r) => (
         <span>
           {dayjs(r.validityStart).format('DD/MM/YY')} —{' '}
@@ -283,6 +408,8 @@ export function SegurosPage() {
       title: 'Situação',
       key: 'sit',
       width: 140,
+      sorter: (a, b) => insuranceStatusRank(a) - insuranceStatusRank(b),
+      sortOrder: sortOrderForColumn(sort, 'sit'),
       render: (_, r) => {
         const { status, daysLeft } = rowStatus(r, today);
         if (status === 'expired') {
@@ -333,39 +460,120 @@ export function SegurosPage() {
     });
   }
 
+  const filtersActive = statusFilter !== 'all';
+
   return (
     <div>
-      <Space
-        style={{
-          width: '100%',
-          justifyContent: 'space-between',
-          marginBottom: 16,
-          flexWrap: 'wrap',
-        }}
-      >
-        <Typography.Title level={4} style={{ margin: 0 }}>
-          Seguros
-        </Typography.Title>
-        {isMaster && (
-          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-            Novo seguro
-          </Button>
-        )}
-      </Space>
-      {!isMaster && (
-        <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
-          Visualização dos seguros cadastrados pelo gestor. Alertas de
-          vencimento aparecem no sino no topo da tela.
-        </Typography.Paragraph>
-      )}
+      <PageHeader
+        title="Seguros"
+        description={
+          isMaster
+            ? 'Cadastre apólices, acompanhe vigências e receba alertas no sino do topo.'
+            : 'Visualização dos seguros cadastrados pelo gestor. Alertas de vencimento aparecem no sino no topo da tela.'
+        }
+        extra={
+          isMaster ? (
+            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+              Novo seguro
+            </Button>
+          ) : undefined
+        }
+        below={
+          <Space direction="vertical" size={12} style={{ width: '100%' }}>
+            <Row gutter={[12, 12]}>
+              <Col xs={12} sm={8}>
+                <Card
+                  size="small"
+                  hoverable
+                  onClick={() => setFilter('alert')}
+                  styles={{ body: { padding: '10px 14px' } }}
+                >
+                  <Statistic
+                    title="Com alerta"
+                    value={summary.alert}
+                    valueStyle={{ fontSize: 18, color: '#d48806' }}
+                  />
+                </Card>
+              </Col>
+              <Col xs={12} sm={8}>
+                <Card
+                  size="small"
+                  hoverable
+                  onClick={() => setFilter('expired')}
+                  styles={{ body: { padding: '10px 14px' } }}
+                >
+                  <Statistic
+                    title="Vencidos"
+                    value={summary.expired}
+                    valueStyle={{ fontSize: 18, color: '#c73e1d' }}
+                  />
+                </Card>
+              </Col>
+              <Col xs={12} sm={8}>
+                <Card
+                  size="small"
+                  hoverable
+                  onClick={() => setFilter('alert')}
+                  styles={{ body: { padding: '10px 14px' } }}
+                >
+                  <Statistic
+                    title="Em breve"
+                    value={summary.soon}
+                    valueStyle={{ fontSize: 18, color: '#d46b08' }}
+                  />
+                </Card>
+              </Col>
+            </Row>
+            <Segmented
+              value={statusFilter}
+              onChange={(v) => setFilter(v as StatusFilter)}
+              options={[
+                { label: 'Todos', value: 'all' },
+                { label: 'Com alerta', value: 'alert' },
+                { label: 'Vigentes', value: 'ok' },
+                { label: 'Vencidos', value: 'expired' },
+              ]}
+            />
+          </Space>
+        }
+      />
+
       <Card>
         <Table
           rowKey="id"
           loading={loading}
-          dataSource={rows}
+          dataSource={filteredRows}
           columns={columns}
+          size="middle"
           scroll={{ x: 'max-content' }}
-          locale={{ emptyText: 'Nenhum seguro cadastrado.' }}
+          pagination={{
+            pageSize: 20,
+            showSizeChanger: true,
+            showTotal: (t) => `${t} item(s)`,
+          }}
+          onChange={onTableSortChange<WorkspaceInsurance>(setSort)}
+          rowClassName={(r) =>
+            r.id === highlightId ? 'finance-row-highlight' : ''
+          }
+          locale={{
+            emptyText: (
+              <AppEmpty
+                filtered={filtersActive && rows.length > 0}
+                description={
+                  filtersActive && rows.length > 0
+                    ? 'Nenhum seguro neste filtro.'
+                    : 'Nenhum seguro cadastrado.'
+                }
+                onClearFilters={
+                  filtersActive && rows.length > 0
+                    ? () => setFilter('all')
+                    : undefined
+                }
+                actionLabel={isMaster ? 'Novo seguro' : undefined}
+                onAction={isMaster ? openCreate : undefined}
+              />
+            ),
+          }}
         />
       </Card>
 
@@ -420,13 +628,7 @@ export function SegurosPage() {
                 label="Importância segurada / referência"
                 rules={[{ required: true, message: 'Informe o valor' }]}
               >
-                <InputNumber
-                  min={0}
-                  step={0.01}
-                  precision={2}
-                  style={{ width: '100%' }}
-                  addonAfter="R$"
-                />
+                <MoneyInput placement="after" />
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
@@ -435,13 +637,7 @@ export function SegurosPage() {
                 label="Prêmio total"
                 rules={[{ required: true, message: 'Informe o prêmio' }]}
               >
-                <InputNumber
-                  min={0}
-                  step={0.01}
-                  precision={2}
-                  style={{ width: '100%' }}
-                  addonAfter="R$"
-                />
+                <MoneyInput placement="after" />
               </Form.Item>
             </Col>
           </Row>
@@ -479,13 +675,7 @@ export function SegurosPage() {
               </Col>
               <Col xs={24} md={12}>
                 <Form.Item name="installmentValue" label="Valor da parcela (opcional)">
-                  <InputNumber
-                    min={0}
-                    step={0.01}
-                    precision={2}
-                    style={{ width: '100%' }}
-                    addonAfter="R$"
-                  />
+                  <MoneyInput placement="after" />
                 </Form.Item>
               </Col>
             </Row>

@@ -1,1 +1,9 @@
+# Arquivos estáticos de SEO (garantir que não caiam no fallback SPA)
+/robots.txt    /robots.txt    200
+/sitemap.xml   /sitemap.xml   200
+/site.webmanifest  /site.webmanifest  200
+/favicon.svg   /favicon.svg   200
+/marketing-hero.jpg  /marketing-hero.jpg  200
+
+# SPA — demais rotas
 /*    /index.html   200

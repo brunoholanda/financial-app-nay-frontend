@@ -1,9 +1,10 @@
 import { Button, Modal, Typography } from 'antd';
 import { ReadOutlined } from '@ant-design/icons';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { pickPhraseForLocalDate } from '../data/motivationPhrases';
 
 const STORAGE_KEY = 'financeiro.dailyMotivation.lastShownYmd';
+const SKIP_KEY = 'financeiro.dailyMotivation.skip';
 
 function localCalendarYmd(): string {
   const d = new Date();
@@ -15,6 +16,7 @@ function localCalendarYmd(): string {
 
 function shouldOpenForToday(): boolean {
   try {
+    if (localStorage.getItem(SKIP_KEY) === '1') return false;
     return localStorage.getItem(STORAGE_KEY) !== localCalendarYmd();
   } catch {
     return false;
@@ -29,16 +31,36 @@ function rememberShownToday(): void {
   }
 }
 
+function rememberSkipForever(): void {
+  try {
+    localStorage.setItem(SKIP_KEY, '1');
+    rememberShownToday();
+  } catch {
+    /* ignore */
+  }
+}
+
 /**
- * Abre no máximo uma vez por dia (data local), após o login, enquanto o usuário usa o painel.
+ * Abre no máximo uma vez por dia, com pequeno atraso para não bloquear o primeiro clique.
  */
 export function DailyMotivationModal() {
-  const [open, setOpen] = useState(shouldOpenForToday);
+  const [open, setOpen] = useState(false);
   const todayYmd = useMemo(() => localCalendarYmd(), []);
   const phrase = useMemo(() => pickPhraseForLocalDate(todayYmd), [todayYmd]);
 
+  useEffect(() => {
+    if (!shouldOpenForToday()) return;
+    const t = window.setTimeout(() => setOpen(true), 1200);
+    return () => window.clearTimeout(t);
+  }, []);
+
   const finish = useCallback(() => {
     rememberShownToday();
+    setOpen(false);
+  }, []);
+
+  const skipForever = useCallback(() => {
+    rememberSkipForever();
     setOpen(false);
   }, []);
 
@@ -55,9 +77,22 @@ export function DailyMotivationModal() {
       open
       onCancel={finish}
       footer={
-        <Button type="primary" size="large" block onClick={finish}>
-          Continuar
-        </Button>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 8,
+            justifyContent: 'space-between',
+            width: '100%',
+          }}
+        >
+          <Button type="link" onClick={skipForever} style={{ paddingInline: 0 }}>
+            Não mostrar mais
+          </Button>
+          <Button type="primary" onClick={finish}>
+            Continuar
+          </Button>
+        </div>
       }
       closable
       maskClosable
@@ -73,7 +108,10 @@ export function DailyMotivationModal() {
       >
         {phrase}
       </Typography.Paragraph>
-      <Typography.Text type="secondary" style={{ display: 'block', marginTop: 16, fontSize: 12 }}>
+      <Typography.Text
+        type="secondary"
+        style={{ display: 'block', marginTop: 16, fontSize: 12, textAlign: 'center' }}
+      >
         Uma nova mensagem aparece a cada novo dia ao abrir o sistema.
       </Typography.Text>
     </Modal>

@@ -11,6 +11,7 @@ import {
   Select,
   Spin,
   Table,
+  Tag,
   Typography,
   Space,
 } from 'antd';
@@ -30,6 +31,10 @@ import { App } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { BRASIL_BANK_SELECT_OPTIONS } from '../data/brasilBanksCompe';
 import { detachPromise } from '../utils/detachPromise';
+import { compareText } from '../utils/tableSort';
+import { PageHeader } from '../components/PageHeader';
+import { AppEmpty } from '../components/AppEmpty';
+import { CheckCircleOutlined } from '@ant-design/icons';
 
 interface BankingFormVals {
   name: string;
@@ -129,8 +134,8 @@ export function WorkspaceDetailPage() {
   }
 
   const accounts = data.accounts ?? [];
-  const workspaceIsActiveForMaster =
-    !!master && activeWorkspaceId === data.id;
+  const isActive = activeWorkspaceId === data.id;
+  const workspaceIsActiveForMaster = !!master && isActive;
 
   const activate = () => {
     setWs(data.id);
@@ -243,23 +248,31 @@ export function WorkspaceDetailPage() {
   };
 
   const accColumns: ColumnsType<WorkspaceAccount> = [
-    { title: 'Nome', dataIndex: 'name', key: 'name' },
+    {
+      title: 'Nome',
+      dataIndex: 'name',
+      key: 'name',
+      sorter: (a, b) => compareText(a.name, b.name),
+    },
     {
       title: 'Banco',
       dataIndex: 'bankName',
       key: 'bankName',
+      sorter: (a, b) => compareText(a.bankName, b.bankName),
       render: (x: string | null) => x ?? '—',
     },
     {
       title: 'Agência',
       dataIndex: 'branch',
       key: 'branch',
+      sorter: (a, b) => compareText(a.branch, b.branch),
       render: (x: string | null) => x ?? '—',
     },
     {
       title: 'Conta',
       dataIndex: 'accountNumber',
       key: 'accountNumber',
+      sorter: (a, b) => compareText(a.accountNumber, b.accountNumber),
       render: (x: string | null) => x ?? '—',
     },
     {
@@ -267,6 +280,7 @@ export function WorkspaceDetailPage() {
       dataIndex: 'pixKeyPrimary',
       key: 'pixKeyPrimary',
       ellipsis: true,
+      sorter: (a, b) => compareText(a.pixKeyPrimary, b.pixKeyPrimary),
       render: (x: string | null) => x ?? '—',
     },
     ...(master && workspaceIsActiveForMaster
@@ -304,9 +318,21 @@ export function WorkspaceDetailPage() {
           { title: data.name },
         ]}
       />
-      <Typography.Title level={4} style={{ margin: 0 }}>
-        {data.name}
-      </Typography.Title>
+      <PageHeader
+        title={data.name}
+        description={`Ramo: ${data.businessType}`}
+        extra={
+          isActive ? (
+            <Tag color="success" icon={<CheckCircleOutlined />}>
+              Espaço ativo
+            </Tag>
+          ) : (
+            <Button type="primary" size="large" onClick={activate}>
+              Usar este espaço
+            </Button>
+          )
+        }
+      />
       <Card>
         <Descriptions column={1} bordered size="small">
           <Descriptions.Item label="Ramo">{data.businessType}</Descriptions.Item>
@@ -314,9 +340,17 @@ export function WorkspaceDetailPage() {
             {data.categories?.length ?? 0} cadastradas
           </Descriptions.Item>
         </Descriptions>
-        <Button type="primary" style={{ marginTop: 16 }} onClick={activate}>
-          Usar este espaço
-        </Button>
+        {!isActive && (
+          <Button
+            type="primary"
+            size="large"
+            style={{ marginTop: 16 }}
+            onClick={activate}
+            block
+          >
+            Usar este espaço
+          </Button>
+        )}
       </Card>
 
       {master && (
@@ -391,26 +425,48 @@ export function WorkspaceDetailPage() {
         </Card>
       )}
 
-      <Card
-        title="Contas (para vincular receitas e despesas)"
-        extra={
-          master ? (
-            <Button type="primary" onClick={openAccCreate}>
-              Nova conta
-            </Button>
-          ) : null
-        }
-      >
+      <Card>
+        <PageHeader
+          title="Contas (para vincular receitas e despesas)"
+          description="Contas bancárias ou caixas usados nos lançamentos deste espaço."
+          extra={
+            master ? (
+              <Button type="primary" onClick={openAccCreate}>
+                Nova conta
+              </Button>
+            ) : null
+          }
+        />
         <Table<WorkspaceAccount>
           rowKey="id"
-          size="small"
-          pagination={false}
+          size="middle"
+          pagination={{
+            pageSize: 20,
+            showSizeChanger: true,
+            showTotal: (t) => `${t} item(s)`,
+          }}
           dataSource={accounts}
           columns={accColumns}
           locale={{
-            emptyText: master
-              ? 'Nenhuma conta. Cadastre ao menos uma ou use “Espécie (Dinheiro)” nos lançamentos.'
-              : 'Nenhuma conta cadastrada neste espaço.',
+            emptyText: (
+              <AppEmpty
+                description={
+                  master
+                    ? 'Nenhuma conta. Cadastre ao menos uma ou use “Espécie (Dinheiro)” nos lançamentos.'
+                    : 'Nenhuma conta cadastrada neste espaço.'
+                }
+                actionLabel={
+                  master && workspaceIsActiveForMaster
+                    ? 'Nova conta'
+                    : undefined
+                }
+                onAction={
+                  master && workspaceIsActiveForMaster
+                    ? openAccCreate
+                    : undefined
+                }
+              />
+            ),
           }}
         />
       </Card>

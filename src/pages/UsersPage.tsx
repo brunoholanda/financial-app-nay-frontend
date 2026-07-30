@@ -5,9 +5,7 @@ import {
   Input,
   Modal,
   Popconfirm,
-  Space,
   Table,
-  Typography,
   Tag,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -19,8 +17,19 @@ import {
 } from '../services/financeApi';
 import { App } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
-import { TeamOutlined } from '@ant-design/icons';
+import { PlusOutlined, TeamOutlined } from '@ant-design/icons';
 import { detachPromise } from '../utils/detachPromise';
+import { PageHeader } from '../components/PageHeader';
+import { AppEmpty } from '../components/AppEmpty';
+import {
+  USER_SORT_FIELDS,
+  compareBool,
+  compareText,
+  onTableSortChange,
+  sanitizeListSort,
+  sortOrderForColumn,
+  type TableSortState,
+} from '../utils/tableSort';
 
 interface Row {
   id: string;
@@ -34,6 +43,7 @@ export function UsersPage() {
   const activeWorkspaceId = useAuthStore((s) => s.activeWorkspaceId);
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
+  const [sort, setSort] = useState<TableSortState | undefined>();
   const [open, setOpen] = useState(false);
   const [form] = Form.useForm<{
     name: string;
@@ -44,7 +54,9 @@ export function UsersPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await fetchWorkspaceUsers();
+      const data = await fetchWorkspaceUsers(
+        sanitizeListSort(sort, USER_SORT_FIELDS),
+      );
       setRows(
         data.map((u) => ({
           id: u.id,
@@ -58,11 +70,16 @@ export function UsersPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [sort]);
 
   useEffect(() => {
     detachPromise(load());
   }, [load]);
+
+  const openCreate = () => {
+    form.resetFields();
+    setOpen(true);
+  };
 
   const onCreate = async () => {
     const v = await form.validateFields();
@@ -80,17 +97,33 @@ export function UsersPage() {
   };
 
   const columns: ColumnsType<Row> = [
-    { title: 'Nome', dataIndex: 'name', key: 'name' },
-    { title: 'Email', dataIndex: 'email', key: 'email' },
+    {
+      title: 'Nome',
+      dataIndex: 'name',
+      key: 'name',
+      sorter: (a, b) => compareText(a.name, b.name),
+      sortOrder: sortOrderForColumn(sort, 'name'),
+    },
+    {
+      title: 'Email',
+      dataIndex: 'email',
+      key: 'email',
+      sorter: (a, b) => compareText(a.email, b.email),
+      sortOrder: sortOrderForColumn(sort, 'email'),
+    },
     {
       title: 'Perfil',
       key: 'role',
+      sorter: () => 0,
+      sortOrder: sortOrderForColumn(sort, 'role'),
       render: () => <Tag color="geekblue">Cliente (leitura)</Tag>,
     },
     {
       title: 'Situação',
-      key: 'sit',
+      key: 'isActive',
       width: 120,
+      sorter: (a, b) => compareBool(a.isActive, b.isActive),
+      sortOrder: sortOrderForColumn(sort, 'isActive'),
       render: (_, r) =>
         r.isActive ? (
           <Tag color="success">Ativo</Tag>
@@ -134,33 +167,43 @@ export function UsersPage() {
 
   return (
     <div>
-      <Space
-        style={{
-          width: '100%',
-          justifyContent: 'space-between',
-          marginBottom: 16,
-          flexWrap: 'wrap',
-        }}
-      >
-        <Typography.Title level={4} style={{ margin: 0 }}>
-          Usuários do espaço atual
-          <Typography.Text type="secondary" style={{ marginLeft: 8 }}>
-            <TeamOutlined /> somente cliente (USER)
-          </Typography.Text>
-        </Typography.Title>
-        <Button type="primary" onClick={() => setOpen(true)}>
-          Novo cliente
-        </Button>
-      </Space>
+      <PageHeader
+        title="Usuários do espaço atual"
+        description={
+          <>
+            <TeamOutlined /> Usuários cliente (somente leitura) vinculados ao
+            espaço de gestão ativo. Troque o espaço no topo para gerenciar outro
+            contexto.
+          </>
+        }
+        extra={
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            Novo cliente
+          </Button>
+        }
+      />
       <Card>
         <Table
           rowKey="id"
           loading={loading}
           dataSource={rows}
           columns={columns}
+          size="middle"
           scroll={{ x: 'max-content' }}
+          pagination={{
+            pageSize: 20,
+            showSizeChanger: true,
+            showTotal: (t) => `${t} item(s)`,
+          }}
+          onChange={onTableSortChange<Row>(setSort)}
           locale={{
-            emptyText: 'Sem usuários cliente neste espaço.',
+            emptyText: (
+              <AppEmpty
+                description="Sem usuários cliente neste espaço."
+                actionLabel="Novo cliente"
+                onAction={openCreate}
+              />
+            ),
           }}
         />
       </Card>

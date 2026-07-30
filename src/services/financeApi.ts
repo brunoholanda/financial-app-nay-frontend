@@ -28,6 +28,7 @@ import type {
   WorkspaceBill,
   BillsAlertsResponse,
 } from '../types';
+import type { ListSortParams } from '../utils/tableSort';
 
 export async function login(email: string, password: string) {
   const { data } = await api.post<{
@@ -78,8 +79,10 @@ export async function fetchWorkspace(id: string) {
   return data;
 }
 
-export async function fetchWorkspaceAccounts() {
-  const { data } = await api.get<WorkspaceAccount[]>('/workspace-accounts');
+export async function fetchWorkspaceAccounts(params?: ListSortParams) {
+  const { data } = await api.get<WorkspaceAccount[]>('/workspace-accounts', {
+    params,
+  });
   return data;
 }
 
@@ -120,8 +123,8 @@ export async function deleteWorkspaceAccount(id: string) {
   await api.delete(`/workspace-accounts/${id}`);
 }
 
-export async function fetchCategories() {
-  const { data } = await api.get<Category[]>('/categories');
+export async function fetchCategories(params?: ListSortParams) {
+  const { data } = await api.get<Category[]>('/categories', { params });
   return data;
 }
 
@@ -152,7 +155,7 @@ export async function fetchMonthlyMovements(params: {
   type?: LedgerType;
   paymentSource?: PaymentSource;
   workspaceAccountId?: string;
-}) {
+} & ListSortParams) {
   const { data } = await api.get<MonthMovements>('/transactions', {
     params,
   });
@@ -204,8 +207,8 @@ export async function fetchDashboardSummary(params?: {
   return data;
 }
 
-export async function fetchSavingsEntries() {
-  const { data } = await api.get<SavingsEntry[]>('/savings');
+export async function fetchSavingsEntries(params?: ListSortParams) {
+  const { data } = await api.get<SavingsEntry[]>('/savings', { params });
   return data;
 }
 
@@ -247,7 +250,7 @@ export async function fetchWorkspaceDocuments(params?: {
   q?: string;
   createdFrom?: string;
   createdTo?: string;
-}) {
+} & ListSortParams) {
   const { data } = await api.get<WorkspaceDocument[]>('/documents', {
     params,
   });
@@ -324,8 +327,8 @@ export async function downloadWorkspaceDocumentFile(
   URL.revokeObjectURL(url);
 }
 
-export async function fetchRecurringSeries() {
-  const { data } = await api.get<RecurringSeries[]>('/recurring');
+export async function fetchRecurringSeries(params?: ListSortParams) {
+  const { data } = await api.get<RecurringSeries[]>('/recurring', { params });
   return data;
 }
 
@@ -400,8 +403,10 @@ export async function setClientUserActive(id: string, isActive: boolean) {
   return data;
 }
 
-export async function fetchWorkspaceUsers(): Promise<AuthUser[]> {
-  const { data } = await api.get<AuthUser[]>('/users');
+export async function fetchWorkspaceUsers(
+  params?: ListSortParams,
+): Promise<AuthUser[]> {
+  const { data } = await api.get<AuthUser[]>('/users', { params });
   return data;
 }
 
@@ -418,7 +423,7 @@ export async function fetchInvestments(params?: {
   workspaceAccountId?: string;
   type?: string;
   liquidity?: string;
-}) {
+} & ListSortParams) {
   const { data } = await api.get<Investment[]>('/investments', {
     params,
   });
@@ -488,8 +493,13 @@ export async function createInvestmentCashflow(
   return data;
 }
 
-export async function fetchInvestmentCashflows(investmentId: string) {
-  const { data } = await api.get(`/investments/${investmentId}/cashflows`);
+export async function fetchInvestmentCashflows(
+  investmentId: string,
+  params?: ListSortParams,
+) {
+  const { data } = await api.get(`/investments/${investmentId}/cashflows`, {
+    params,
+  });
   return data as InvestmentCashflowRow[];
 }
 
@@ -504,8 +514,14 @@ export async function createYieldHistoryPoint(
   return data as YieldHistoryRow;
 }
 
-export async function fetchYieldHistory(investmentId: string) {
-  const { data } = await api.get(`/investments/${investmentId}/yield-points`);
+export async function fetchYieldHistory(
+  investmentId: string,
+  params?: ListSortParams,
+) {
+  const { data } = await api.get(
+    `/investments/${investmentId}/yield-points`,
+    { params },
+  );
   return data as YieldHistoryRow[];
 }
 
@@ -533,8 +549,10 @@ export async function fetchInvestmentYieldMonthly(
 
 /* ——— Seguros ——— */
 
-export async function fetchInsurances() {
-  const { data } = await api.get<WorkspaceInsurance[]>('/insurances');
+export async function fetchInsurances(params?: ListSortParams) {
+  const { data } = await api.get<WorkspaceInsurance[]>('/insurances', {
+    params,
+  });
   return data;
 }
 
@@ -595,8 +613,8 @@ export async function deleteWorkspaceInsurance(id: string) {
 
 /* ——— Contas a pagar ——— */
 
-export async function fetchBills() {
-  const { data } = await api.get<WorkspaceBill[]>('/bills');
+export async function fetchBills(params?: ListSortParams) {
+  const { data } = await api.get<WorkspaceBill[]>('/bills', { params });
   return data;
 }
 

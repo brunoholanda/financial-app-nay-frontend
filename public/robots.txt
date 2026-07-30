@@ -1,0 +1,18 @@
+# Financeiro — public pages may be indexed
+User-agent: *
+Allow: /
+
+# Auth / app routes — do not index
+Disallow: /login
+Disallow: /dashboard
+Disallow: /transactions
+Disallow: /economias
+Disallow: /documentos
+Disallow: /seguros
+Disallow: /contas
+Disallow: /investments
+Disallow: /categories
+Disallow: /users
+Disallow: /workspaces
+
+Sitemap: https://financial.brunoholanda.com/sitemap.xml

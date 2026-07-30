@@ -4,11 +4,9 @@ import {
   DatePicker,
   Form,
   Input,
-  InputNumber,
   Modal,
   Space,
   Table,
-  Typography,
   Tag,
   Popconfirm,
 } from 'antd';
@@ -31,6 +29,19 @@ import {
 } from '../services/financeApi';
 import { detachPromise } from '../utils/detachPromise';
 import { useAuthStore } from '../store/authStore';
+import { PageHeader } from '../components/PageHeader';
+import { AppEmpty } from '../components/AppEmpty';
+import { MoneyInput } from '../components/MoneyInput';
+import {
+  SAVINGS_SORT_FIELDS,
+  compareDate,
+  compareNumber,
+  compareText,
+  onTableSortChange,
+  sanitizeListSort,
+  sortOrderForColumn,
+  type TableSortState,
+} from '../utils/tableSort';
 
 function formatBRL(n: string | number) {
   const v = typeof n === 'number' ? n : Number.parseFloat(n);
@@ -52,6 +63,7 @@ export function EconomiasPage() {
 
   const [rows, setRows] = useState<SavingsEntry[]>([]);
   const [loading, setLoading] = useState(false);
+  const [sort, setSort] = useState<TableSortState | undefined>();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form] = Form.useForm<SavingFormValues>();
@@ -59,13 +71,13 @@ export function EconomiasPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setRows(await fetchSavingsEntries());
+      setRows(await fetchSavingsEntries(sanitizeListSort(sort, SAVINGS_SORT_FIELDS)));
     } catch {
       /* interceptor */
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [sort]);
 
   useEffect(() => {
     detachPromise(load());
@@ -123,23 +135,36 @@ export function EconomiasPage() {
   };
 
   const columns: ColumnsType<SavingsEntry> = [
-    { title: 'Título', dataIndex: 'title', key: 'title', width: 200 },
+    {
+      title: 'Título',
+      dataIndex: 'title',
+      key: 'title',
+      width: 200,
+      sorter: (a, b) => compareText(a.title, b.title),
+      sortOrder: sortOrderForColumn(sort, 'title'),
+    },
     {
       title: 'Referência',
       dataIndex: 'referenceAmount',
-      key: 'ref',
+      key: 'referenceAmount',
+      sorter: (a, b) => compareNumber(a.referenceAmount, b.referenceAmount),
+      sortOrder: sortOrderForColumn(sort, 'referenceAmount'),
       render: (t: string) => formatBRL(t),
     },
     {
       title: 'Pago',
       dataIndex: 'paidAmount',
-      key: 'paid',
+      key: 'paidAmount',
+      sorter: (a, b) => compareNumber(a.paidAmount, b.paidAmount),
+      sortOrder: sortOrderForColumn(sort, 'paidAmount'),
       render: (t: string) => formatBRL(t),
     },
     {
       title: 'Economizado',
       dataIndex: 'savedAmount',
-      key: 'saved',
+      key: 'savedAmount',
+      sorter: (a, b) => compareNumber(a.savedAmount, b.savedAmount),
+      sortOrder: sortOrderForColumn(sort, 'savedAmount'),
       render: (t: string) => (
         <Tag color="green">{formatBRL(t)}</Tag>
       ),
@@ -149,14 +174,18 @@ export function EconomiasPage() {
       dataIndex: 'date',
       key: 'date',
       width: 110,
+      sorter: (a, b) => compareDate(a.date, b.date),
+      sortOrder: sortOrderForColumn(sort, 'date'),
       render: (d: string) =>
         dayjs(d).isValid() ? dayjs(d).format('DD/MM/YYYY') : d,
     },
     {
       title: 'Descrição',
       dataIndex: 'description',
-      key: 'desc',
+      key: 'description',
       ellipsis: true,
+      sorter: (a, b) => compareText(a.description, b.description),
+      sortOrder: sortOrderForColumn(sort, 'description'),
       render: (t: string | null) => t || '—',
     },
   ];
@@ -195,37 +224,43 @@ export function EconomiasPage() {
 
   return (
     <div>
-      <Space
-        style={{
-          width: '100%',
-          justifyContent: 'space-between',
-          marginBottom: 16,
-        }}
-      >
-        <Typography.Title level={4} style={{ margin: 0 }}>
-          Economias e vantagens
-        </Typography.Title>
-        {isMaster && (
-          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-            Nova economia
-          </Button>
-        )}
-      </Space>
-      {!isMaster && (
-        <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
-          Registros cadastrados pelo gestor. O gráfico no dashboard mostra a
-          evolução mensal.
-        </Typography.Paragraph>
-      )}
+      <PageHeader
+        title="Economias e vantagens"
+        description={
+          isMaster
+            ? 'Registre descontos e vantagens negociadas. O gráfico no dashboard mostra a evolução mensal.'
+            : 'Registros cadastrados pelo gestor. O gráfico no dashboard mostra a evolução mensal.'
+        }
+        extra={
+          isMaster ? (
+            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+              Nova economia
+            </Button>
+          ) : undefined
+        }
+      />
       <Card>
         <Table
           rowKey="id"
           loading={loading}
           dataSource={rows}
           columns={columns}
+          size="middle"
           scroll={{ x: 'max-content' }}
+          pagination={{
+            pageSize: 20,
+            showSizeChanger: true,
+            showTotal: (t) => `${t} item(s)`,
+          }}
+          onChange={onTableSortChange<SavingsEntry>(setSort)}
           locale={{
-            emptyText: 'Nenhuma economia registrada.',
+            emptyText: (
+              <AppEmpty
+                description="Nenhuma economia registrada."
+                actionLabel={isMaster ? 'Nova economia' : undefined}
+                onAction={isMaster ? openCreate : undefined}
+              />
+            ),
           }}
         />
       </Card>
@@ -250,26 +285,14 @@ export function EconomiasPage() {
             label="Valor de referência (preço cheio / sem desconto)"
             rules={[{ required: true, message: 'Informe o valor' }]}
           >
-            <InputNumber
-              min={0}
-              step={0.01}
-              precision={2}
-              style={{ width: '100%' }}
-              addonAfter="R$"
-            />
+            <MoneyInput placement="after" />
           </Form.Item>
           <Form.Item
             name="paidAmount"
             label="Valor pago"
             rules={[{ required: true, message: 'Informe o valor pago' }]}
           >
-            <InputNumber
-              min={0}
-              step={0.01}
-              precision={2}
-              style={{ width: '100%' }}
-              addonAfter="R$"
-            />
+            <MoneyInput placement="after" />
           </Form.Item>
           <Form.Item
             name="date"

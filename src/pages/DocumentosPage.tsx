@@ -50,8 +50,41 @@ import {
   uploadWorkspaceDocument,
 } from '../services/financeApi';
 import { detachPromise } from '../utils/detachPromise';
+import { PageHeader } from '../components/PageHeader';
+import { AppEmpty } from '../components/AppEmpty';
+import {
+  DOCUMENT_SORT_FIELDS,
+  compareDate,
+  compareNumber,
+  compareText,
+  onTableSortChange,
+  sanitizeListSort,
+  sortOrderForColumn,
+  type TableSortState,
+} from '../utils/tableSort';
 
 const { RangePicker } = DatePicker;
+
+const DOCUMENTOS_SCOPE_KEY = 'financeiro.documentos.scope';
+
+function readStoredScope(): WorkspaceDocumentScope | null {
+  try {
+    const v = localStorage.getItem(DOCUMENTOS_SCOPE_KEY);
+    if (v === 'PF' || v === 'PJ') return v;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+function persistScope(scope: WorkspaceDocumentScope | null) {
+  try {
+    if (scope) localStorage.setItem(DOCUMENTOS_SCOPE_KEY, scope);
+    else localStorage.removeItem(DOCUMENTOS_SCOPE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
 
 function fileExt(name: string): string {
   const i = name.lastIndexOf('.');
@@ -92,7 +125,12 @@ export function DocumentosPage() {
   const isMaster = useAuthStore((s) => s.user?.role === 'MASTER');
 
   const [selectedScope, setSelectedScope] =
-    useState<WorkspaceDocumentScope | null>(null);
+    useState<WorkspaceDocumentScope | null>(() => readStoredScope());
+
+  const selectScope = (scope: WorkspaceDocumentScope | null) => {
+    setSelectedScope(scope);
+    if (scope) persistScope(scope);
+  };
 
   const [filterKind, setFilterKind] = useState<
     WorkspaceDocumentKind | undefined
@@ -105,6 +143,7 @@ export function DocumentosPage() {
 
   const [rows, setRows] = useState<WorkspaceDocument[]>([]);
   const [loading, setLoading] = useState(false);
+  const [sort, setSort] = useState<TableSortState | undefined>();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editing, setEditing] = useState<WorkspaceDocument | null>(null);
@@ -138,6 +177,7 @@ export function DocumentosPage() {
           q: debouncedQ || undefined,
           createdFrom: dateRange?.[0]?.format('YYYY-MM-DD'),
           createdTo: dateRange?.[1]?.format('YYYY-MM-DD'),
+          ...sanitizeListSort(sort, DOCUMENT_SORT_FIELDS),
         }),
       );
     } catch {
@@ -145,7 +185,7 @@ export function DocumentosPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedScope, filterKind, debouncedQ, dateRange]);
+  }, [selectedScope, filterKind, debouncedQ, dateRange, sort]);
 
   useEffect(() => {
     detachPromise(load());
@@ -242,6 +282,12 @@ export function DocumentosPage() {
         dataIndex: 'kind',
         key: 'kind',
         width: 220,
+        sorter: (a, b) =>
+          compareText(
+            WORKSPACE_DOCUMENT_KIND_LABELS[a.kind] ?? a.kind,
+            WORKSPACE_DOCUMENT_KIND_LABELS[b.kind] ?? b.kind,
+          ),
+        sortOrder: sortOrderForColumn(sort, 'kind'),
         render: (k: WorkspaceDocumentKind) =>
           WORKSPACE_DOCUMENT_KIND_LABELS[k] ?? k,
       },
@@ -250,19 +296,26 @@ export function DocumentosPage() {
         dataIndex: 'description',
         key: 'description',
         ellipsis: true,
+        sorter: (a, b) => compareText(a.description, b.description),
+        sortOrder: sortOrderForColumn(sort, 'description'),
         render: (t: string | null) => t || '—',
       },
       {
         title: 'Arquivo',
         dataIndex: 'originalFileName',
-        key: 'file',
+        key: 'originalFileName',
         ellipsis: true,
+        sorter: (a, b) =>
+          compareText(a.originalFileName, b.originalFileName),
+        sortOrder: sortOrderForColumn(sort, 'originalFileName'),
       },
       {
         title: 'Tamanho',
         dataIndex: 'sizeBytes',
-        key: 'size',
+        key: 'sizeBytes',
         width: 100,
+        sorter: (a, b) => compareNumber(a.sizeBytes, b.sizeBytes),
+        sortOrder: sortOrderForColumn(sort, 'sizeBytes'),
         render: (n: number) => formatBytes(n),
       },
       {
@@ -270,6 +323,8 @@ export function DocumentosPage() {
         dataIndex: 'createdAt',
         key: 'createdAt',
         width: 160,
+        sorter: (a, b) => compareDate(a.createdAt, b.createdAt),
+        sortOrder: sortOrderForColumn(sort, 'createdAt'),
         render: (d: string) =>
           dayjs(d).isValid() ? dayjs(d).format('DD/MM/YYYY HH:mm') : d,
       },
@@ -322,21 +377,24 @@ export function DocumentosPage() {
         ),
       },
     ],
-    [isMaster, load, message],
+    [isMaster, load, message, sort],
   );
+
+  const filtersActive = !!(filterKind || debouncedQ || dateRange?.[0] || dateRange?.[1]);
 
   return (
     <div>
-      <Typography.Title level={4} style={{ marginBottom: 16 }}>
-        Documentos
-      </Typography.Title>
-
       {selectedScope === null ? (
         <>
-          <Typography.Paragraph type="secondary">
-            Escolha se os arquivos são de <strong>pessoa física</strong> ou{' '}
-            <strong>pessoa jurídica</strong> para enviar ou consultar.
-          </Typography.Paragraph>
+          <PageHeader
+            title="Documentos"
+            description={
+              <>
+                Escolha se os arquivos são de <strong>pessoa física</strong> ou{' '}
+                <strong>pessoa jurídica</strong> para enviar ou consultar.
+              </>
+            }
+          />
           <Row gutter={[24, 24]}>
             <Col xs={24} md={12} lg={12}>
               <Card
@@ -356,7 +414,7 @@ export function DocumentosPage() {
                     border: '2px solid #e6eef8',
                   },
                 }}
-                onClick={() => setSelectedScope('PF')}
+                onClick={() => selectScope('PF')}
               >
                 <UserOutlined style={{ fontSize: 52, color: '#0f274d' }} />
                 <Typography.Title level={4} style={{ marginTop: 16, marginBottom: 8 }}>
@@ -385,7 +443,7 @@ export function DocumentosPage() {
                     border: '2px solid #d8f0e5',
                   },
                 }}
-                onClick={() => setSelectedScope('PJ')}
+                onClick={() => selectScope('PJ')}
               >
                 <BankOutlined style={{ fontSize: 52, color: '#135200' }} />
                 <Typography.Title level={4} style={{ marginTop: 16, marginBottom: 8 }}>
@@ -401,41 +459,28 @@ export function DocumentosPage() {
         </>
       ) : (
         <>
-          <Space
-            style={{
-              width: '100%',
-              justifyContent: 'space-between',
-              marginBottom: 16,
-              flexWrap: 'wrap',
-            }}
-            align="start"
-          >
-            <Space wrap>
-              <Button
-                type="text"
-                icon={<ArrowLeftOutlined />}
-                onClick={() => {
-                  setSelectedScope(null);
-                  clearFilters();
-                }}
-              >
-                Escolher PF ou PJ
-              </Button>
-              <Typography.Title level={4} style={{ margin: 0 }}>
-                {DOCUMENT_SCOPE_LABELS[selectedScope]}
-              </Typography.Title>
-            </Space>
-            {isMaster && (
-              <Button type="primary" icon={<PlusOutlined />} onClick={openUpload}>
-                Novo documento
-              </Button>
-            )}
-          </Space>
-
-          <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
-            Arquivos até 5 MB (PDF, Office, imagens, compactados…). Filtre por
-            tipo, texto ou período para achar documentos mais rápido.
-          </Typography.Paragraph>
+          <PageHeader
+            title={DOCUMENT_SCOPE_LABELS[selectedScope]}
+            description="Arquivos até 5 MB (PDF, Office, imagens, compactados…). Filtre por tipo, texto ou período para achar documentos mais rápido."
+            extra={
+              <Space wrap>
+                <Button
+                  icon={<ArrowLeftOutlined />}
+                  onClick={() => {
+                    selectScope(null);
+                    clearFilters();
+                  }}
+                >
+                  Escolher PF ou PJ
+                </Button>
+                {isMaster && (
+                  <Button type="primary" icon={<PlusOutlined />} onClick={openUpload}>
+                    Novo documento
+                  </Button>
+                )}
+              </Space>
+            }
+          />
 
           <Card size="small" style={{ marginBottom: 16 }}>
             <Row gutter={[12, 12]} align="middle">
@@ -507,10 +552,32 @@ export function DocumentosPage() {
               loading={loading}
               dataSource={rows}
               columns={columns}
+              size="middle"
               scroll={{ x: 'max-content' }}
+              pagination={{
+                pageSize: 20,
+                showSizeChanger: true,
+                showTotal: (t) => `${t} item(s)`,
+              }}
+              onChange={onTableSortChange<WorkspaceDocument>(setSort)}
               locale={{
-                emptyText:
-                  'Nenhum documento encontrado com os filtros atuais.',
+                emptyText: (
+                  <AppEmpty
+                    filtered={filtersActive}
+                    description={
+                      filtersActive
+                        ? 'Nenhum documento encontrado com os filtros atuais.'
+                        : 'Nenhum documento nesta área ainda.'
+                    }
+                    onClearFilters={filtersActive ? clearFilters : undefined}
+                    actionLabel={
+                      !filtersActive && isMaster ? 'Novo documento' : undefined
+                    }
+                    onAction={
+                      !filtersActive && isMaster ? openUpload : undefined
+                    }
+                  />
+                ),
               }}
             />
           </Card>

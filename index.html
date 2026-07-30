@@ -3,11 +3,110 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/site.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Gestão Financeira</title>
+    <meta
+      name="description"
+      content="Controle lançamentos, contas a pagar, investimentos, seguros, economias e documentos em um painel multi-espaço. Alertas de vencimento, dashboard mensal e acesso cliente somente leitura."
+    />
+    <meta
+      name="keywords"
+      content="gestão financeira, contas a pagar, lançamentos, investimentos, seguros, dashboard financeiro, multi-espaço, controle financeiro empresarial"
+    />
+    <meta name="author" content="Holanda Desenvolvimento de Software ME" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <meta name="googlebot" content="index, follow" />
+    <meta name="theme-color" content="#0f274d" />
+    <meta name="application-name" content="Financeiro" />
+    <link rel="canonical" href="%SITE_URL%/" />
+    <link rel="alternate" hreflang="pt-BR" href="%SITE_URL%/" />
+    <link rel="alternate" hreflang="x-default" href="%SITE_URL%/" />
+    <meta
+      property="og:title"
+      content="Financeiro | Gestão financeira para negócios, filiais e clientes"
+    />
+    <meta
+      property="og:description"
+      content="Painel web multi-espaço: lançamentos, contas a pagar, investimentos, seguros, economias e documentos — com alertas e acesso cliente."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="Financeiro" />
+    <meta property="og:url" content="%SITE_URL%/" />
+    <meta property="og:image" content="%SITE_URL%/marketing-hero.jpg" />
+    <meta property="og:image:alt" content="Painel Financeiro — gestão do dia a dia" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Financeiro | Gestão financeira para negócios"
+    />
+    <meta
+      name="twitter:description"
+      content="Lançamentos, vencimentos, investimentos e documentos num só painel multi-espaço."
+    />
+    <meta name="twitter:image" content="%SITE_URL%/marketing-hero.jpg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;700&family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <title>Financeiro | Gestão financeira para negócios, filiais e clientes</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "%SITE_URL%/#website",
+            "url": "%SITE_URL%/",
+            "name": "Financeiro",
+            "description": "Gestão financeira multi-espaço para negócios, filiais e clientes.",
+            "inLanguage": "pt-BR",
+            "publisher": { "@id": "%SITE_URL%/#organization" }
+          },
+          {
+            "@type": "Organization",
+            "@id": "%SITE_URL%/#organization",
+            "name": "Holanda Desenvolvimento de Software ME",
+            "url": "%SITE_URL%/",
+            "logo": "%SITE_URL%/favicon.svg",
+            "taxID": "50.509.731/0001-35"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "Financeiro",
+            "applicationCategory": "FinanceApplication",
+            "operatingSystem": "Web",
+            "inLanguage": "pt-BR",
+            "url": "%SITE_URL%/",
+            "description": "Painel web de gestão financeira multi-espaço para lançamentos, contas a pagar, investimentos, seguros, economias e documentos.",
+            "offers": {
+              "@type": "Offer",
+              "availability": "https://schema.org/InStock",
+              "price": "0",
+              "priceCurrency": "BRL"
+            },
+            "publisher": { "@id": "%SITE_URL%/#organization" }
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main style="font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; color: #0f274d;">
+        <h1>Financeiro</h1>
+        <p>
+          A gestão do caixa, dos vencimentos e dos investimentos num só painel.
+          Controle lançamentos, contas a pagar, investimentos, seguros, economias
+          e documentos em espaços multi-negócio, com alertas e acesso cliente
+          somente leitura.
+        </p>
+        <p><a href="%SITE_URL%/login">Entrar na plataforma</a></p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,10 +1,11 @@
 import { Button, Card, Form, Input, Typography, App } from 'antd';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import styled from 'styled-components';
 import { login } from '../services/financeApi';
 import { useAuthStore } from '../store/authStore';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppFooter } from '../components/AppFooter';
+import { usePageMeta } from '../hooks/usePageMeta';
 
 const Wrapper = styled.div`
   min-height: 100vh;
@@ -35,15 +36,34 @@ export function LoginPage() {
   const loc = useLocation();
   const setSession = useAuthStore((s) => s.setSession);
   const [loading, setLoading] = useState(false);
+  const locState = loc.state as
+    | { from?: string; sessionExpired?: boolean }
+    | undefined;
+
+  usePageMeta({
+    title: 'Entrar | Financeiro',
+    description:
+      'Acesse o painel Financeiro para gerir lançamentos, contas a pagar, investimentos e documentos.',
+    path: '/login',
+    noIndex: true,
+  });
+
+  useEffect(() => {
+    if (locState?.sessionExpired) {
+      message.warning('Sessão expirada. Faça login novamente.');
+      navigate(loc.pathname, { replace: true, state: { from: locState.from } });
+    }
+  }, [loc.pathname, locState?.from, locState?.sessionExpired, message, navigate]);
 
   const onFinish = async (vals: { email: string; password: string }) => {
     setLoading(true);
     try {
       const data = await login(vals.email.trim(), vals.password);
       setSession(data.access_token, data.user);
-      const from =
-        (loc.state as { from?: string } | undefined)?.from ?? '/dashboard';
-      navigate(from, { replace: true });
+      const from = locState?.from;
+      const safeFrom =
+        from && from !== '/login' && from !== '/' ? from : '/dashboard';
+      navigate(safeFrom, { replace: true });
     } catch {
       message.error('Falha no login — verifique email e senha.');
     } finally {
@@ -61,7 +81,15 @@ export function LoginPage() {
             boxShadow: '0 24px 80px rgba(15, 39, 77, 0.15)',
           }}
         >
-          <Typography.Title level={3} style={{ marginBottom: 4 }}>
+          <Typography.Title
+            level={2}
+            style={{ marginBottom: 4, color: '#0f274d', letterSpacing: '-0.02em' }}
+          >
+            <Link to="/" style={{ color: 'inherit', textDecoration: 'none' }}>
+              Financeiro
+            </Link>
+          </Typography.Title>
+          <Typography.Title level={4} style={{ marginTop: 0, marginBottom: 4, fontWeight: 500 }}>
             Acesso ao painel
           </Typography.Title>
           <Typography.Paragraph type="secondary">
@@ -76,7 +104,12 @@ export function LoginPage() {
                 { type: 'email', message: 'Email inválido' },
               ]}
             >
-              <Input size="large" placeholder="usuario@email.com" autoComplete="email" />
+              <Input
+                size="large"
+                placeholder="usuario@email.com"
+                autoComplete="email"
+                autoFocus
+              />
             </Form.Item>
             <Form.Item
               name="password"
@@ -89,6 +122,12 @@ export function LoginPage() {
               Entrar
             </Button>
           </Form>
+          <Typography.Paragraph
+            type="secondary"
+            style={{ marginTop: 16, marginBottom: 0, textAlign: 'center' }}
+          >
+            <Link to="/">Voltar à página inicial</Link>
+          </Typography.Paragraph>
         </Card>
       </LoginMain>
       <AppFooter variant="onHero" />

@@ -13,10 +13,13 @@ import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { createWorkspace } from '../services/financeApi';
 import { App } from 'antd';
+import { useAuthStore } from '../store/authStore';
+import { PageHeader } from '../components/PageHeader';
 
 export function WorkspaceCreatePage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
+  const setActiveWorkspace = useAuthStore((s) => s.setActiveWorkspace);
   const [loading, setLoading] = useState(false);
 
   const onFinish = async (v: {
@@ -43,8 +46,9 @@ export function WorkspaceCreatePage() {
         bankingDocument: trim(v.bankingDocument),
         bankingNotes: trim(v.bankingNotes),
       });
-      message.success('Espaço criado');
-      navigate(`/workspaces/${ws.id}`, { replace: true });
+      setActiveWorkspace(ws.id);
+      message.success('Espaço criado e definido como ativo');
+      navigate('/dashboard', { replace: true });
     } catch {
       /* interceptor */
     } finally {
@@ -60,9 +64,10 @@ export function WorkspaceCreatePage() {
           { title: 'Novo' },
         ]}
       />
-      <Typography.Title level={4} style={{ margin: 0 }}>
-        Novo espaço de gestão
-      </Typography.Title>
+      <PageHeader
+        title="Novo espaço de gestão"
+        description="Após criar, o espaço fica ativo e você vai direto ao dashboard."
+      />
       <Card style={{ maxWidth: 520 }}>
         <Form layout="vertical" onFinish={onFinish}>
           <Form.Item

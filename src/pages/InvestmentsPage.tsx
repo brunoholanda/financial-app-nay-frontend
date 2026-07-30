@@ -5,6 +5,7 @@ import {
   Button,
   Card,
   Col,
+  Collapse,
   DatePicker,
   Form,
   Input,
@@ -15,7 +16,6 @@ import {
   Space,
   Statistic,
   Table,
-  Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { Pie, Column } from '@ant-design/charts';
@@ -44,6 +44,19 @@ import {
   liquidityLabel,
 } from '../data/investmentTaxonomy';
 import { detachPromise } from '../utils/detachPromise';
+import { PageHeader } from '../components/PageHeader';
+import { AppEmpty } from '../components/AppEmpty';
+import { MoneyInput } from '../components/MoneyInput';
+import {
+  INVESTMENT_SORT_FIELDS,
+  compareDate,
+  compareNumber,
+  compareText,
+  onTableSortChange,
+  sanitizeListSort,
+  sortOrderForColumn,
+  type TableSortState,
+} from '../utils/tableSort';
 
 function brl(n: string | number) {
   const v = typeof n === 'number' ? n : Number.parseFloat(String(n));
@@ -106,6 +119,7 @@ export function InvestmentsPage() {
     liquidity?: string;
   }>({});
   const [modalOpen, setModalOpen] = useState(false);
+  const [sort, setSort] = useState<TableSortState | undefined>();
   const [form] = Form.useForm();
 
   const load = useCallback(async () => {
@@ -117,7 +131,11 @@ export function InvestmentsPage() {
         workspaceAccountId?: string;
         type?: string;
         liquidity?: string;
-      } = {};
+        sortBy?: string;
+        order?: 'ASC' | 'DESC';
+      } = {
+        ...sanitizeListSort(sort, INVESTMENT_SORT_FIELDS),
+      };
       if (filters.workspaceAccountId)
         params.workspaceAccountId = filters.workspaceAccountId;
       if (filters.type) params.type = filters.type;
@@ -133,7 +151,7 @@ export function InvestmentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [filters.workspaceAccountId, filters.type, filters.liquidity]);
+  }, [filters.workspaceAccountId, filters.type, filters.liquidity, sort]);
 
   useEffect(() => {
     detachPromise(load());
@@ -171,36 +189,65 @@ export function InvestmentsPage() {
       title: 'Nome',
       dataIndex: 'name',
       key: 'name',
+      sorter: (a, b) => compareText(a.name, b.name),
+      sortOrder: sortOrderForColumn(sort, 'name'),
       render: (t: string, r) => (
         <Link to={`/investments/${r.id}`}>{t}</Link>
       ),
     },
     {
       title: 'Conta',
-      key: 'acc',
+      key: 'workspaceAccount.name',
       ellipsis: true,
+      sorter: (a, b) =>
+        compareText(a.workspaceAccount?.name, b.workspaceAccount?.name),
+      sortOrder: sortOrderForColumn(sort, 'workspaceAccount.name'),
       render: (_, r) => r.workspaceAccount?.name ?? '—',
     },
     {
       title: 'Tipo',
-      key: 'tp',
+      key: 'instrumentType',
       width: 220,
       ellipsis: true,
+      sorter: (a, b) =>
+        compareText(
+          instrumentLabel(a.instrumentType),
+          instrumentLabel(b.instrumentType),
+        ),
+      sortOrder: sortOrderForColumn(sort, 'instrumentType'),
       render: (_, r) => instrumentLabel(r.instrumentType),
     },
     {
       title: 'Investido',
-      key: 'inv',
+      key: 'investedAmount',
+      sorter: (a, b) => compareNumber(a.investedAmount, b.investedAmount),
+      sortOrder: sortOrderForColumn(sort, 'investedAmount'),
       render: (_, r) => brl(r.investedAmount),
     },
     {
       title: 'Atual',
-      key: 'cur',
+      key: 'currentAmount',
+      sorter: (a, b) => compareNumber(a.currentAmount, b.currentAmount),
+      sortOrder: sortOrderForColumn(sort, 'currentAmount'),
       render: (_, r) => brl(r.currentAmount),
     },
     {
       title: 'Rentab. %',
       key: 'yc',
+      sorter: (a, b) => {
+        const pa =
+          profitPct(
+            Number.parseFloat(a.investedAmount),
+            Number.parseFloat(a.currentAmount),
+          ) ?? Number.NEGATIVE_INFINITY;
+        const pb =
+          profitPct(
+            Number.parseFloat(b.investedAmount),
+            Number.parseFloat(b.currentAmount),
+          ) ?? Number.NEGATIVE_INFINITY;
+        return pa - pb;
+      },
+      sortOrder: sortOrderForColumn(sort, 'yc'),
       render: (_, r) => {
         const p = profitPct(
           Number.parseFloat(r.investedAmount),
@@ -211,13 +258,21 @@ export function InvestmentsPage() {
     },
     {
       title: 'Liquidez',
-      key: 'lq',
+      key: 'liquidityType',
       width: 130,
+      sorter: (a, b) =>
+        compareText(
+          liquidityLabel(a.liquidityType),
+          liquidityLabel(b.liquidityType),
+        ),
+      sortOrder: sortOrderForColumn(sort, 'liquidityType'),
       render: (_, r) => liquidityLabel(r.liquidityType),
     },
     {
       title: 'Vencimento',
-      key: 'end',
+      key: 'endDate',
+      sorter: (a, b) => compareDate(a.endDate, b.endDate),
+      sortOrder: sortOrderForColumn(sort, 'endDate'),
       render: (_, r) =>
         r.endDate ? dayjs(r.endDate).format('DD/MM/YYYY') : '—',
     },
@@ -255,36 +310,36 @@ export function InvestmentsPage() {
   const current = summary ? Number.parseFloat(summary.totalCurrent) : 0;
   const profit = summary ? Number.parseFloat(summary.profitLoss) : 0;
 
+  const filtersActive = !!(
+    filters.workspaceAccountId ||
+    filters.type ||
+    filters.liquidity
+  );
+
+  const clearFilters = () => setFilters({});
+
   return (
     <div style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}>
-      <Space
-        style={{
-          width: '100%',
-          justifyContent: 'space-between',
-          marginBottom: 16,
-          flexWrap: 'wrap',
-          rowGap: 12,
-        }}
-        align="start"
-      >
-        <Typography.Title level={4} style={{ margin: 0 }}>
-          Investimentos
-        </Typography.Title>
-        <Space wrap>
-          <Button icon={<ReloadOutlined />} onClick={() => detachPromise(load())}>
-            Atualizar
-          </Button>
-          {master && (
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => setModalOpen(true)}
-            >
-              Novo investimento
+      <PageHeader
+        title="Investimentos"
+        description="Posições, rentabilidade e distribuição por conta, categoria e instrumento."
+        extra={
+          <Space wrap>
+            <Button icon={<ReloadOutlined />} onClick={() => detachPromise(load())}>
+              Atualizar
             </Button>
-          )}
-        </Space>
-      </Space>
+            {master && (
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() => setModalOpen(true)}
+              >
+                Novo investimento
+              </Button>
+            )}
+          </Space>
+        }
+      />
 
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
         <Col xs={24} sm={8}>
@@ -307,11 +362,9 @@ export function InvestmentsPage() {
               }}
             />
             {summary?.profitLossPercent != null && (
-              <div>
-                <Typography.Text type="secondary">
-                  {summary.profitLossPercent >= 0 ? '+' : ''}
-                  {summary.profitLossPercent.toFixed(2)} % sobre o investido
-                </Typography.Text>
+              <div style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12 }}>
+                {summary.profitLossPercent >= 0 ? '+' : ''}
+                {summary.profitLossPercent.toFixed(2)} % sobre o investido
               </div>
             )}
           </Card>
@@ -320,7 +373,6 @@ export function InvestmentsPage() {
 
       <Card size="small" style={{ marginBottom: 16 }}>
         <Space wrap align="center">
-          <Typography.Text type="secondary">Filtros</Typography.Text>
           <Select
             allowClear
             placeholder="Conta"
@@ -356,62 +408,94 @@ export function InvestmentsPage() {
               setFilters((f) => ({ ...f, liquidity: v ?? undefined }))
             }
           />
+          {filtersActive && (
+            <Button onClick={clearFilters}>Limpar filtros</Button>
+          )}
           <Badge count={rows.length} showZero color="#1677ff" />
-          <Typography.Text type="secondary">posições</Typography.Text>
+          <span style={{ color: 'rgba(0,0,0,0.45)' }}>posições</span>
         </Space>
       </Card>
-
-      <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-        <Col xs={24} lg={8}>
-          <Card title="Por conta" size="small">
-            {pieAccounts.length ? (
-              <Pie {...donutConfig(pieAccounts, INV_PALETTE)} />
-            ) : (
-              <Typography.Text type="secondary">
-                Sem dados para o gráfico.
-              </Typography.Text>
-            )}
-          </Card>
-        </Col>
-        <Col xs={24} lg={8}>
-          <Card title="Por categoria" size="small">
-            {pieCategories.length ? (
-              <Pie {...donutConfig(pieCategories, INV_PALETTE)} />
-            ) : (
-              <Typography.Text type="secondary">
-                Sem dados para o gráfico.
-              </Typography.Text>
-            )}
-          </Card>
-        </Col>
-        <Col xs={24} lg={8}>
-          <Card title="Por tipo de instrumento" size="small">
-            {columnByType.length ? (
-              <Column
-                height={280}
-                data={columnByType}
-                xField="tipo"
-                yField="valor"
-              />
-            ) : (
-              <Typography.Text type="secondary">
-                Sem dados para o gráfico.
-              </Typography.Text>
-            )}
-          </Card>
-        </Col>
-      </Row>
 
       <Table<Investment>
         rowKey="id"
         loading={loading}
         dataSource={rows}
         columns={columns}
-        pagination={false}
-        scroll={{ x: 'max-content' }}
-        locale={{
-          emptyText: 'Nenhum investimento registrado neste espaço.',
+        size="middle"
+        pagination={{
+          pageSize: 20,
+          showSizeChanger: true,
+          showTotal: (t) => `${t} item(s)`,
         }}
+        scroll={{ x: 'max-content' }}
+        onChange={onTableSortChange<Investment>(setSort)}
+        style={{ marginBottom: 16 }}
+        locale={{
+          emptyText: (
+            <AppEmpty
+              filtered={filtersActive}
+              description={
+                filtersActive
+                  ? 'Nenhum investimento com os filtros atuais.'
+                  : 'Nenhum investimento registrado neste espaço.'
+              }
+              onClearFilters={filtersActive ? clearFilters : undefined}
+              actionLabel={
+                !filtersActive && master ? 'Novo investimento' : undefined
+              }
+              onAction={
+                !filtersActive && master
+                  ? () => setModalOpen(true)
+                  : undefined
+              }
+            />
+          ),
+        }}
+      />
+
+      <Collapse
+        items={[
+          {
+            key: 'charts',
+            label: 'Gráficos de distribuição',
+            children: (
+              <Row gutter={[16, 16]}>
+                <Col xs={24} lg={8}>
+                  <Card title="Por conta" size="small">
+                    {pieAccounts.length ? (
+                      <Pie {...donutConfig(pieAccounts, INV_PALETTE)} />
+                    ) : (
+                      <AppEmpty description="Sem dados para o gráfico." />
+                    )}
+                  </Card>
+                </Col>
+                <Col xs={24} lg={8}>
+                  <Card title="Por categoria" size="small">
+                    {pieCategories.length ? (
+                      <Pie {...donutConfig(pieCategories, INV_PALETTE)} />
+                    ) : (
+                      <AppEmpty description="Sem dados para o gráfico." />
+                    )}
+                  </Card>
+                </Col>
+                <Col xs={24} lg={8}>
+                  <Card title="Por tipo de instrumento" size="small">
+                    {columnByType.length ? (
+                      <Column
+                        height={280}
+                        data={columnByType}
+                        xField="tipo"
+                        yField="valor"
+                      />
+                    ) : (
+                      <AppEmpty description="Sem dados para o gráfico." />
+                    )}
+                  </Card>
+                </Col>
+              </Row>
+            ),
+          },
+        ]}
       />
 
       <Modal
@@ -468,23 +552,13 @@ export function InvestmentsPage() {
             label="Valor investido (principal)"
             rules={[{ required: true }]}
           >
-            <InputNumber
-              min={0}
-              step={100}
-              style={{ width: '100%' }}
-              addonBefore="R$"
-            />
+            <MoneyInput step={100} />
           </Form.Item>
           <Form.Item
             name="currentAmount"
             label="Valor atual de mercado (opcional)"
           >
-            <InputNumber
-              min={0}
-              step={100}
-              style={{ width: '100%' }}
-              addonBefore="R$"
-            />
+            <MoneyInput step={100} />
           </Form.Item>
           <Form.Item
             name="yieldType"

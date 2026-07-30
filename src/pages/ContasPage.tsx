@@ -16,6 +16,8 @@ import {
   Tag,
   Typography,
   Popconfirm,
+  Segmented,
+  Statistic,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -27,6 +29,7 @@ import {
 import { App } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type { Category, WorkspaceAccount, WorkspaceBill } from '../types';
 import { BILL_PAYMENT_SOURCE_LABELS } from '../types';
 import {
@@ -40,6 +43,20 @@ import {
 } from '../services/financeApi';
 import { detachPromise } from '../utils/detachPromise';
 import { useAuthStore } from '../store/authStore';
+import { PageHeader } from '../components/PageHeader';
+import { AppEmpty } from '../components/AppEmpty';
+import { MoneyInput } from '../components/MoneyInput';
+import {
+  BILL_SORT_FIELDS,
+  compareBool,
+  compareDate,
+  compareNumber,
+  compareText,
+  onTableSortChange,
+  sanitizeListSort,
+  sortOrderForColumn,
+  type TableSortState,
+} from '../utils/tableSort';
 
 function formatBRL(n: string | number) {
   const v = typeof n === 'number' ? n : Number.parseFloat(n);
@@ -67,12 +84,17 @@ function addDaysToYmd(ymd: string, deltaDays: number): string {
 }
 
 function calendarDaysUntil(fromYmd: string, toYmd: string): number {
-  return Math.round(
-    (ymdToUtcMs(toYmd) - ymdToUtcMs(fromYmd)) / 86400000,
-  );
+  return Math.round((ymdToUtcMs(toYmd) - ymdToUtcMs(fromYmd)) / 86400000);
 }
 
 type OpenStatus = 'ok' | 'soon' | 'overdue' | 'due_today';
+type StatusFilter =
+  | 'all'
+  | 'open'
+  | 'overdue'
+  | 'due_today'
+  | 'soon'
+  | 'paid';
 
 function openBillStatus(b: WorkspaceBill, today: string): OpenStatus | null {
   if (b.isPaid) return null;
@@ -82,6 +104,20 @@ function openBillStatus(b: WorkspaceBill, today: string): OpenStatus | null {
   const windowStart = addDaysToYmd(due, -b.alertDaysBefore);
   if (today >= windowStart) return 'soon';
   return 'ok';
+}
+
+function parseStatusFilter(raw: string | null): StatusFilter {
+  if (
+    raw === 'all' ||
+    raw === 'open' ||
+    raw === 'overdue' ||
+    raw === 'due_today' ||
+    raw === 'soon' ||
+    raw === 'paid'
+  ) {
+    return raw;
+  }
+  return 'open';
 }
 
 interface BillFormValues {
@@ -104,11 +140,19 @@ export function ContasPage() {
   const { message } = App.useApp();
   const role = useAuthStore((s) => s.user?.role);
   const isMaster = role === 'MASTER';
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [rows, setRows] = useState<WorkspaceBill[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [accounts, setAccounts] = useState<WorkspaceAccount[]>([]);
   const [loading, setLoading] = useState(false);
+  const [sort, setSort] = useState<TableSortState | undefined>();
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(() =>
+    parseStatusFilter(searchParams.get('status')),
+  );
+  const [highlightId, setHighlightId] = useState<string | null>(
+    () => searchParams.get('highlight'),
+  );
   const [editOpen, setEditOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -126,6 +170,21 @@ export function ContasPage() {
 
   const today = useMemo(() => todayLocalYmd(), []);
 
+  useEffect(() => {
+    setStatusFilter(parseStatusFilter(searchParams.get('status')));
+    setHighlightId(searchParams.get('highlight'));
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (!highlightId) return;
+    const t = window.setTimeout(() => {
+      document
+        .querySelector(`[data-row-key="${highlightId}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [highlightId, rows, statusFilter]);
+
   const loadMeta = useCallback(async () => {
     try {
       const [cats, accs] = await Promise.all([
@@ -142,26 +201,59 @@ export function ContasPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setRows(await fetchBills());
+      setRows(await fetchBills(sanitizeListSort(sort, BILL_SORT_FIELDS)));
     } catch {
       /* interceptor */
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [sort]);
 
   useEffect(() => {
     detachPromise(load());
     detachPromise(loadMeta());
   }, [load, loadMeta]);
 
+  const summary = useMemo(() => {
+    let overdue = 0;
+    let dueToday = 0;
+    let soon = 0;
+    let openTotal = 0;
+    for (const r of rows) {
+      if (r.isPaid) continue;
+      openTotal += Number.parseFloat(r.amount);
+      const s = openBillStatus(r, today);
+      if (s === 'overdue') overdue += 1;
+      else if (s === 'due_today') dueToday += 1;
+      else if (s === 'soon') soon += 1;
+    }
+    return { overdue, dueToday, soon, openTotal };
+  }, [rows, today]);
+
+  const filteredRows = useMemo(() => {
+    return rows.filter((r) => {
+      if (statusFilter === 'all') return true;
+      if (statusFilter === 'paid') return r.isPaid;
+      if (statusFilter === 'open') return !r.isPaid;
+      if (r.isPaid) return false;
+      return openBillStatus(r, today) === statusFilter;
+    });
+  }, [rows, statusFilter, today]);
+
+  const setFilter = (v: StatusFilter) => {
+    setStatusFilter(v);
+    const next = new URLSearchParams(searchParams);
+    if (v === 'open') next.delete('status');
+    else next.set('status', v);
+    next.delete('highlight');
+    setHighlightId(null);
+    setSearchParams(next, { replace: true });
+  };
+
   const openCreate = () => {
     setEditingId(null);
     form.resetFields();
-    form.setFieldsValue({
-      dueDate: dayjs(),
-      alertDaysBefore: 7,
-    });
+    form.setFieldsValue({ dueDate: dayjs(), alertDaysBefore: 7 });
     setEditOpen(true);
   };
 
@@ -240,108 +332,148 @@ export function ContasPage() {
     detachPromise(load());
   };
 
+  const billStatusRank = useCallback(
+    (r: WorkspaceBill) => {
+      if (r.isPaid) return 4;
+      const s = openBillStatus(r, today);
+      if (s === 'overdue') return 0;
+      if (s === 'due_today') return 1;
+      if (s === 'soon') return 2;
+      return 3;
+    },
+    [today],
+  );
+
   const columns: ColumnsType<WorkspaceBill> = useMemo(() => {
     const base: ColumnsType<WorkspaceBill> = [
-    { title: 'Descrição', dataIndex: 'title', key: 'title', width: 200 },
-    {
-      title: 'Valor',
-      dataIndex: 'amount',
-      key: 'amount',
-      width: 120,
-      render: (t: string) => formatBRL(t),
-    },
-    {
-      title: 'Vencimento',
-      dataIndex: 'dueDate',
-      key: 'due',
-      width: 120,
-      render: (d: string) =>
-        dayjs(d).isValid() ? dayjs(d).format('DD/MM/YYYY') : d,
-    },
-    {
-      title: 'Situação',
-      key: 'sit',
-      width: 150,
-      render: (_, r) => {
-        if (r.isPaid) {
-          return <Tag color="green">Paga</Tag>;
-        }
-        const s = openBillStatus(r, today);
-        if (s === 'overdue') return <Tag color="red">Vencida</Tag>;
-        if (s === 'due_today') return <Tag color="orange">Vence hoje</Tag>;
-        if (s === 'soon') {
-          const d = calendarDaysUntil(today, r.dueDate.slice(0, 10));
-          return <Tag color="gold">{d === 1 ? 'Amanhã' : `Em ${d} dia(s)`}</Tag>;
-        }
-        return <Tag>Em dia</Tag>;
+      {
+        title: 'Descrição',
+        dataIndex: 'title',
+        key: 'title',
+        width: 200,
+        sorter: (a, b) => compareText(a.title, b.title),
+        sortOrder: sortOrderForColumn(sort, 'title'),
       },
-    },
-    {
-      title: 'Pagamento',
-      key: 'payinfo',
-      width: 220,
-      ellipsis: true,
-      render: (_, r) => {
-        if (!r.isPaid || !r.paidAt) return '—';
-        const src = r.paidPaymentSource;
-        const line1 = `${dayjs(r.paidAt).format('DD/MM/YYYY')} · ${
-          src === 'CASH' || src === 'CREDIT_CARD'
-            ? BILL_PAYMENT_SOURCE_LABELS[src]
-            : src ?? '—'
-        }`;
-        const line2 = r.linkedTransactionId ? (
-          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-            Lançamento no extrato
-          </Typography.Text>
-        ) : null;
-        return (
-          <Space direction="vertical" size={0}>
-            <span>{line1}</span>
-            {line2}
-          </Space>
-        );
+      {
+        title: 'Valor',
+        dataIndex: 'amount',
+        key: 'amount',
+        width: 120,
+        sorter: (a, b) => compareNumber(a.amount, b.amount),
+        sortOrder: sortOrderForColumn(sort, 'amount'),
+        render: (v: string) => formatBRL(v),
       },
-    },
-  ];
+      {
+        title: 'Vencimento',
+        dataIndex: 'dueDate',
+        key: 'dueDate',
+        width: 120,
+        sorter: (a, b) => compareDate(a.dueDate, b.dueDate),
+        sortOrder: sortOrderForColumn(sort, 'dueDate'),
+        render: (d: string) => dayjs(d).format('DD/MM/YYYY'),
+      },
+      {
+        title: 'Situação',
+        key: 'isPaid',
+        width: 140,
+        sorter: (a, b) => billStatusRank(a) - billStatusRank(b),
+        sortOrder: sortOrderForColumn(sort, 'isPaid'),
+        render: (_, r) => {
+          if (r.isPaid) return <Tag color="success">Paga</Tag>;
+          const s = openBillStatus(r, today);
+          if (s === 'overdue') return <Tag color="red">Vencida</Tag>;
+          if (s === 'due_today') return <Tag color="orange">Vence hoje</Tag>;
+          if (s === 'soon') {
+            const days = calendarDaysUntil(today, r.dueDate.slice(0, 10));
+            return <Tag color="gold">Em breve · {days}d</Tag>;
+          }
+          return <Tag>Em aberto</Tag>;
+        },
+      },
+      {
+        title: 'Pagamento',
+        key: 'paidAt',
+        width: 180,
+        sorter: (a, b) =>
+          compareBool(a.isPaid, b.isPaid) || compareDate(a.paidAt, b.paidAt),
+        sortOrder: sortOrderForColumn(sort, 'paidAt'),
+        render: (_, r) => {
+          if (!r.isPaid) {
+            return <Typography.Text type="secondary">—</Typography.Text>;
+          }
+          return (
+            <Typography.Text style={{ fontSize: 12 }}>
+              {r.paidAt ? dayjs(r.paidAt).format('DD/MM/YYYY') : '—'}
+              {r.paidPaymentSource === 'CASH' ||
+              r.paidPaymentSource === 'CREDIT_CARD'
+                ? ` · ${BILL_PAYMENT_SOURCE_LABELS[r.paidPaymentSource]}`
+                : r.paidPaymentSource
+                  ? ` · ${r.paidPaymentSource}`
+                  : ''}
+            </Typography.Text>
+          );
+        },
+      },
+    ];
 
     if (isMaster) {
       base.push({
-      title: 'Ações',
-      key: 'act',
-      width: 160,
-      fixed: 'right',
-      render: (_, r) => (
-        <Space>
-          {!r.isPaid && (
-            <>
-              <Button
-                type="link"
-                size="small"
-                icon={<EditOutlined />}
-                onClick={() => openEdit(r)}
-              />
-              <Popconfirm
-                title="Excluir esta conta?"
-                onConfirm={() =>
-                  detachPromise(
-                    (async () => {
-                      await deleteWorkspaceBill(r.id);
-                      message.success('Removido');
-                      await load();
-                    })(),
-                  )
-                }
-              >
+        title: 'Ações',
+        key: 'act',
+        width: 200,
+        fixed: 'right',
+        render: (_, r) => (
+          <Space wrap size="small">
+            {!r.isPaid && (
+              <>
                 <Button
                   type="link"
-                  danger
                   size="small"
-                  icon={<DeleteOutlined />}
+                  icon={<EditOutlined />}
+                  onClick={() => openEdit(r)}
                 />
-              </Popconfirm>
-            </>
-          )}
-          {!r.isPaid && (
+                <Popconfirm
+                  title="Excluir esta conta?"
+                  onConfirm={() =>
+                    detachPromise(
+                      (async () => {
+                        await deleteWorkspaceBill(r.id);
+                        message.success('Removida');
+                        await load();
+                      })(),
+                    )
+                  }
+                >
+                  <Button
+                    type="link"
+                    danger
+                    size="small"
+                    icon={<DeleteOutlined />}
+                  />
+                </Popconfirm>
+              </>
+            )}
+            {!r.isPaid && (
+              <Button
+                type="primary"
+                size="small"
+                icon={<DollarOutlined />}
+                onClick={() => openPay(r)}
+              >
+                Pagar
+              </Button>
+            )}
+          </Space>
+        ),
+      });
+    } else {
+      base.push({
+        title: 'Ações',
+        key: 'act',
+        width: 100,
+        fixed: 'right',
+        render: (_, r) =>
+          !r.isPaid ? (
             <Button
               type="primary"
               size="small"
@@ -350,65 +482,132 @@ export function ContasPage() {
             >
               Pagar
             </Button>
-          )}
-        </Space>
-      ),
-    });
-    } else {
-      base.push({
-      title: 'Ações',
-      key: 'act',
-      width: 100,
-      fixed: 'right',
-      render: (_, r) =>
-        !r.isPaid ? (
-          <Button
-            type="primary"
-            size="small"
-            icon={<DollarOutlined />}
-            onClick={() => openPay(r)}
-          >
-            Pagar
-          </Button>
-        ) : null,
-    });
+          ) : null,
+      });
     }
 
     return base;
-  }, [isMaster, today, message, load]);
+  }, [isMaster, today, message, load, sort, billStatusRank]);
+
+  const filtersActive = statusFilter !== 'open';
 
   return (
     <div>
-      <Space
-        style={{
-          width: '100%',
-          justifyContent: 'space-between',
-          marginBottom: 16,
-          flexWrap: 'wrap',
-        }}
-      >
-        <Typography.Title level={4} style={{ margin: 0 }}>
-          Contas a pagar
-        </Typography.Title>
-        {isMaster && (
-          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-            Nova conta
-          </Button>
-        )}
-      </Space>
-      <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
-        Cadastre valores e vencimentos; o sistema alerta no ícone de carteira
-        no topo quando a conta está próxima do vencimento, no dia ou atrasada.
-        Ao pagar, você pode gerar um lançamento de despesa no extrato.
-      </Typography.Paragraph>
+      <PageHeader
+        title="Contas a pagar"
+        description="Acompanhe vencimentos, registre pagamentos e, se quiser, gere o lançamento no extrato."
+        extra={
+          isMaster ? (
+            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+              Nova conta
+            </Button>
+          ) : undefined
+        }
+        below={
+          <Space direction="vertical" size={12} style={{ width: '100%' }}>
+            <Row gutter={[12, 12]}>
+              <Col xs={12} sm={6}>
+                <Card size="small" styles={{ body: { padding: '10px 14px' } }}>
+                  <Statistic
+                    title="Em aberto"
+                    value={summary.openTotal}
+                    precision={2}
+                    prefix="R$"
+                    valueStyle={{ fontSize: 18, color: '#0f274d' }}
+                  />
+                </Card>
+              </Col>
+              <Col xs={12} sm={6}>
+                <Card
+                  size="small"
+                  hoverable
+                  onClick={() => setFilter('overdue')}
+                  styles={{ body: { padding: '10px 14px' } }}
+                >
+                  <Statistic
+                    title="Vencidas"
+                    value={summary.overdue}
+                    valueStyle={{ fontSize: 18, color: '#c73e1d' }}
+                  />
+                </Card>
+              </Col>
+              <Col xs={12} sm={6}>
+                <Card
+                  size="small"
+                  hoverable
+                  onClick={() => setFilter('due_today')}
+                  styles={{ body: { padding: '10px 14px' } }}
+                >
+                  <Statistic
+                    title="Vencem hoje"
+                    value={summary.dueToday}
+                    valueStyle={{ fontSize: 18, color: '#d46b08' }}
+                  />
+                </Card>
+              </Col>
+              <Col xs={12} sm={6}>
+                <Card
+                  size="small"
+                  hoverable
+                  onClick={() => setFilter('soon')}
+                  styles={{ body: { padding: '10px 14px' } }}
+                >
+                  <Statistic
+                    title="Em breve"
+                    value={summary.soon}
+                    valueStyle={{ fontSize: 18, color: '#d48806' }}
+                  />
+                </Card>
+              </Col>
+            </Row>
+            <Segmented
+              value={statusFilter}
+              onChange={(v) => setFilter(v as StatusFilter)}
+              options={[
+                { label: 'Em aberto', value: 'open' },
+                { label: 'Vencidas', value: 'overdue' },
+                { label: 'Hoje', value: 'due_today' },
+                { label: 'Em breve', value: 'soon' },
+                { label: 'Pagas', value: 'paid' },
+                { label: 'Todas', value: 'all' },
+              ]}
+            />
+          </Space>
+        }
+      />
+
       <Card>
         <Table
           rowKey="id"
           loading={loading}
-          dataSource={rows}
+          dataSource={filteredRows}
           columns={columns}
+          size="middle"
           scroll={{ x: 'max-content' }}
-          locale={{ emptyText: 'Nenhuma conta cadastrada.' }}
+          pagination={{
+            pageSize: 20,
+            showSizeChanger: true,
+            showTotal: (t) => `${t} conta(s)`,
+          }}
+          onChange={onTableSortChange<WorkspaceBill>(setSort)}
+          rowClassName={(r) =>
+            r.id === highlightId ? 'finance-row-highlight' : ''
+          }
+          locale={{
+            emptyText: (
+              <AppEmpty
+                filtered={filtersActive && rows.length > 0}
+                description={
+                  filtersActive && rows.length > 0
+                    ? 'Nenhuma conta neste filtro.'
+                    : 'Nenhuma conta cadastrada.'
+                }
+                actionLabel={isMaster ? 'Nova conta' : undefined}
+                onAction={isMaster ? openCreate : undefined}
+                onClearFilters={() => setFilter('open')}
+              />
+            ),
+          }}
         />
       </Card>
 
@@ -419,6 +618,7 @@ export function ContasPage() {
         onOk={() => void onSaveBill()}
         destroyOnClose
         width={560}
+        okText={editingId ? 'Salvar' : 'Cadastrar'}
       >
         <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
           <Form.Item
@@ -435,13 +635,7 @@ export function ContasPage() {
                 label="Valor"
                 rules={[{ required: true, message: 'Informe o valor' }]}
               >
-                <InputNumber
-                  min={0.01}
-                  step={0.01}
-                  precision={2}
-                  style={{ width: '100%' }}
-                  addonAfter="R$"
-                />
+                <MoneyInput min={0.01} />
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
@@ -470,7 +664,11 @@ export function ContasPage() {
 
       <Modal
         open={payOpen}
-        title={payingBill ? `Registrar pagamento — ${payingBill.title}` : 'Pagamento'}
+        title={
+          payingBill
+            ? `Registrar pagamento — ${payingBill.title}`
+            : 'Pagamento'
+        }
         onCancel={() => {
           setPayOpen(false);
           setPayingBill(null);
@@ -524,13 +722,11 @@ export function ContasPage() {
               />
             </Form.Item>
           )}
-
           <Form.Item name="createTransaction" valuePropName="checked">
             <Checkbox>
               Registrar também como lançamento (despesa) em Lançamentos
             </Checkbox>
           </Form.Item>
-
           {createTx && (
             <Form.Item
               name="categoryId"

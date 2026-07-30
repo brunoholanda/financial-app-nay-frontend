@@ -51,3 +51,10 @@ body {
 .ant-layout-content {
   min-height: 280px;
 }
+
+/* Destaque de linha (deep-link de alertas) */
+.finance-row-highlight > td {
+  background: #fff7e6 !important;
+  transition: background 0.6s ease;
+}
+

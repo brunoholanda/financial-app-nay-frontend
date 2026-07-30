@@ -57,12 +57,26 @@ import {
 } from '../services/financeApi';
 import { App } from 'antd';
 import { MonthSelector } from '../components/MonthSelector';
+import { PageHeader } from '../components/PageHeader';
+import { AppEmpty } from '../components/AppEmpty';
+import { MoneyInput } from '../components/MoneyInput';
 import {
   buildCsv,
   downloadCsvForExcel,
   openMonthlyMovementsPrintWindow,
 } from '../utils/monthlyMovementsExport';
 import { detachPromise } from '../utils/detachPromise';
+import {
+  RECURRING_SORT_FIELDS,
+  TRANSACTION_SORT_FIELDS,
+  compareDate,
+  compareNumber,
+  compareText,
+  onTableSortChange,
+  sanitizeListSort,
+  sortOrderForColumn,
+  type TableSortState,
+} from '../utils/tableSort';
 
 function brl(amount: string) {
   return Number.parseFloat(amount).toLocaleString('pt-BR', {
@@ -125,6 +139,7 @@ function needsWorkspaceAccount(ps: PaymentSource | undefined): boolean {
 
 /** Células CSV (com coluna tipo) ou impressão (entrada/saída já separadas) */
 function monthlyRowCsv(row: TableRow): string[] {
+  const origin = row.rowKind === 'SINGLE' ? 'Único' : 'Recorrente';
   const title = row.rowKind === 'SINGLE' ? row.tx.title : row.oc.title;
   const amt = row.rowKind === 'SINGLE' ? row.tx.amount : row.oc.amount;
   const tipo = row.rowKind === 'SINGLE' ? row.tx.type : row.oc.type;
@@ -173,6 +188,8 @@ export function TransactionsPage() {
     [],
   );
   const [loading, setLoading] = useState(false);
+  const [sort, setSort] = useState<TableSortState | undefined>();
+  const [seriesSort, setSeriesSort] = useState<TableSortState | undefined>();
   const [filters, setFilters] = useState<{
     type?: LedgerType;
     categoryId?: string;
@@ -222,6 +239,7 @@ export function TransactionsPage() {
         type: filters.type,
         paymentSource: filters.paymentSource,
         workspaceAccountId: filters.workspaceAccountId,
+        ...sanitizeListSort(sort, TRANSACTION_SORT_FIELDS),
       });
       setSingles(mov.transactions);
       setRecurringMonth(mov.recurringInMonth);
@@ -233,7 +251,11 @@ export function TransactionsPage() {
       setWorkspaceAccounts(accs);
       if (master) {
         try {
-          setAllSeries(await fetchRecurringSeries());
+          setAllSeries(
+            await fetchRecurringSeries(
+              sanitizeListSort(seriesSort, RECURRING_SORT_FIELDS),
+            ),
+          );
         } catch {
           setAllSeries([]);
         }
@@ -245,7 +267,7 @@ export function TransactionsPage() {
     } finally {
       setLoading(false);
     }
-  }, [year, month, filters, master]);
+  }, [year, month, filters, master, sort, seriesSort]);
 
   useEffect(() => {
     detachPromise(reload());
@@ -605,11 +627,26 @@ export function TransactionsPage() {
 
   const quickCatTypeShown = newCatTarget === 'tx' ? modalType : recModalType;
 
+  const filtersActive = !!(
+    filters.type ||
+    filters.categoryId ||
+    filters.paymentSource ||
+    filters.workspaceAccountId
+  );
+
+  const clearFilters = () => setFilters({});
+
   const columns: ColumnsType<TableRow> = [
     {
       title: 'Origem',
       key: 'orig',
       width: 120,
+      sorter: (a, b) =>
+        compareText(
+          a.rowKind === 'SINGLE' ? 'SINGLE' : 'RECURRING',
+          b.rowKind === 'SINGLE' ? 'SINGLE' : 'RECURRING',
+        ),
+      sortOrder: sortOrderForColumn(sort, 'orig'),
       render: (_, row) =>
         row.rowKind === 'SINGLE' ? (
           <Tag>Único</Tag>
@@ -619,13 +656,25 @@ export function TransactionsPage() {
     },
     {
       title: 'Título',
-      key: 'tit',
+      key: 'title',
+      sorter: (a, b) =>
+        compareText(
+          a.rowKind === 'SINGLE' ? a.tx.title : a.oc.title,
+          b.rowKind === 'SINGLE' ? b.tx.title : b.oc.title,
+        ),
+      sortOrder: sortOrderForColumn(sort, 'title'),
       render: (_, row) =>
         row.rowKind === 'SINGLE' ? row.tx.title : row.oc.title,
     },
     {
       title: 'Valor',
-      key: 'val',
+      key: 'amount',
+      sorter: (a, b) =>
+        compareNumber(
+          a.rowKind === 'SINGLE' ? a.tx.amount : a.oc.amount,
+          b.rowKind === 'SINGLE' ? b.tx.amount : b.oc.amount,
+        ),
+      sortOrder: sortOrderForColumn(sort, 'amount'),
       render: (_, row) => {
         const amt = row.rowKind === 'SINGLE' ? row.tx.amount : row.oc.amount;
         const tp = row.rowKind === 'SINGLE' ? row.tx.type : row.oc.type;
@@ -643,7 +692,13 @@ export function TransactionsPage() {
     },
     {
       title: 'Tipo',
-      key: 'tp',
+      key: 'type',
+      sorter: (a, b) =>
+        compareText(
+          a.rowKind === 'SINGLE' ? a.tx.type : a.oc.type,
+          b.rowKind === 'SINGLE' ? b.tx.type : b.oc.type,
+        ),
+      sortOrder: sortOrderForColumn(sort, 'type'),
       render: (_, row) => {
         const tp = row.rowKind === 'SINGLE' ? row.tx.type : row.oc.type;
         return (
@@ -655,7 +710,17 @@ export function TransactionsPage() {
     },
     {
       title: 'Categoria',
-      key: 'cat',
+      key: 'category.name',
+      sorter: (a, b) =>
+        compareText(
+          a.rowKind === 'SINGLE'
+            ? a.tx.category?.name
+            : a.oc.categoryName,
+          b.rowKind === 'SINGLE'
+            ? b.tx.category?.name
+            : b.oc.categoryName,
+        ),
+      sortOrder: sortOrderForColumn(sort, 'category.name'),
       render: (_, row) =>
         row.rowKind === 'SINGLE'
           ? row.tx.category?.name ?? '—'
@@ -663,9 +728,33 @@ export function TransactionsPage() {
     },
     {
       title: 'Conta / espécie',
-      key: 'acct',
+      key: 'workspaceAccount.name',
       width: 220,
       ellipsis: true,
+      sorter: (a, b) =>
+        compareText(
+          a.rowKind === 'SINGLE'
+            ? movementAccountLabel(
+                a.tx.paymentSource,
+                a.tx.workspaceAccount,
+              )
+            : movementAccountLabel(
+                a.oc.paymentSource,
+                null,
+                a.oc.accountName,
+              ),
+          b.rowKind === 'SINGLE'
+            ? movementAccountLabel(
+                b.tx.paymentSource,
+                b.tx.workspaceAccount,
+              )
+            : movementAccountLabel(
+                b.oc.paymentSource,
+                null,
+                b.oc.accountName,
+              ),
+        ),
+      sortOrder: sortOrderForColumn(sort, 'workspaceAccount.name'),
       render: (_, row) =>
         row.rowKind === 'SINGLE'
           ? movementAccountLabel(
@@ -680,7 +769,13 @@ export function TransactionsPage() {
     },
     {
       title: 'Data',
-      key: 'dt',
+      key: 'date',
+      sorter: (a, b) =>
+        compareDate(
+          a.rowKind === 'SINGLE' ? a.tx.date : a.oc.debitDateInMonth,
+          b.rowKind === 'SINGLE' ? b.tx.date : b.oc.debitDateInMonth,
+        ),
+      sortOrder: sortOrderForColumn(sort, 'date'),
       render: (_, row) =>
         row.rowKind === 'SINGLE'
           ? dayjs(row.tx.date).format('DD/MM/YYYY')
@@ -742,11 +837,19 @@ export function TransactionsPage() {
   ];
 
   const seriesColumns: ColumnsType<RecurringSeries> = [
-    { title: 'Título', dataIndex: 'title', key: 'title' },
+    {
+      title: 'Título',
+      dataIndex: 'title',
+      key: 'title',
+      sorter: (a, b) => compareText(a.title, b.title),
+      sortOrder: sortOrderForColumn(seriesSort, 'title'),
+    },
     {
       title: 'Valor',
       dataIndex: 'amount',
       key: 'amount',
+      sorter: (a, b) => compareNumber(a.amount, b.amount),
+      sortOrder: sortOrderForColumn(seriesSort, 'amount'),
       render: (v: string, r) => (
         <span style={{ fontWeight: 600 }}>
           <Tag color={r.type === 'INCOME' ? 'green' : 'red'}>
@@ -758,27 +861,44 @@ export function TransactionsPage() {
     },
     {
       title: 'Dia débito',
-      key: 'debitDom',
+      key: 'debitDayOfMonth',
       width: 88,
+      sorter: (a, b) =>
+        compareNumber(a.debitDayOfMonth, b.debitDayOfMonth),
+      sortOrder: sortOrderForColumn(seriesSort, 'debitDayOfMonth'),
       render: (_, r) => `Dia ${r.debitDayOfMonth ?? '—'}`,
     },
     {
       title: 'Conta / espécie',
-      key: 'acct',
+      key: 'paymentSource',
       width: 220,
       ellipsis: true,
+      sorter: (a, b) =>
+        compareText(
+          movementAccountLabel(a.paymentSource, a.workspaceAccount),
+          movementAccountLabel(b.paymentSource, b.workspaceAccount),
+        ),
+      sortOrder: sortOrderForColumn(seriesSort, 'paymentSource'),
       render: (_, r) =>
         movementAccountLabel(r.paymentSource, r.workspaceAccount),
     },
     {
       title: 'Período',
-      key: 'p',
+      key: 'startDate',
+      sorter: (a, b) =>
+        compareDate(a.startDate, b.startDate) ||
+        compareDate(a.endDate, b.endDate),
+      sortOrder: sortOrderForColumn(seriesSort, 'startDate'),
       render: (_, r) =>
         `${dayjs(r.startDate).format('DD/MM/YY')} → ${dayjs(r.endDate).format('DD/MM/YY')}`,
     },
     {
       title: 'Status',
-      key: 'st',
+      key: 'cancelledAt',
+      sorter: (a, b) =>
+        compareDate(a.cancelledAt, b.cancelledAt) ||
+        Number(!!a.cancelledAt) - Number(!!b.cancelledAt),
+      sortOrder: sortOrderForColumn(seriesSort, 'cancelledAt'),
       render: (_, r) =>
         r.cancelledAt ? (
           <Tag color="red">Encerrada</Tag>
@@ -791,6 +911,8 @@ export function TransactionsPage() {
       dataIndex: 'cancellationReason',
       key: 'reason',
       ellipsis: true,
+      sorter: (a, b) =>
+        compareText(a.cancellationReason, b.cancellationReason),
       render: (v: string | null) => v ?? '—',
     },
   ];
@@ -804,56 +926,46 @@ export function TransactionsPage() {
 
   return (
     <div style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}>
-      <Space
-        style={{
-          width: '100%',
-          justifyContent: 'space-between',
-          marginBottom: 16,
-          flexWrap: 'wrap',
-          rowGap: 12,
-        }}
-        align="start"
-      >
-        <Typography.Title level={4} style={{ margin: 0 }}>
-          Lançamentos (competência mensal)
-        </Typography.Title>
-        <Space wrap align="center">
-          <Dropdown
-            menu={{
-              items: [
-                {
-                  key: 'all',
-                  label: 'CSV · todos (visíveis com filtros atuais)',
-                },
-                { key: 'INCOME', label: 'CSV · somente receitas' },
-                { key: 'EXPENSE', label: 'CSV · somente despesas' },
-              ],
-              onClick: ({ key }) =>
-                void doExportCsv(key === 'all' ? 'all' : (key as LedgerType)),
-            }}
-          >
-            <Button icon={<DownloadOutlined />}>
-              Exportar CSV <DownOutlined />
+      <PageHeader
+        title="Lançamentos (competência mensal)"
+        description="Movimentações únicas e recorrentes do mês selecionado."
+        extra={
+          <Space wrap>
+            <Dropdown
+              menu={{
+                items: [
+                  {
+                    key: 'all',
+                    label: 'CSV · todos (visíveis com filtros atuais)',
+                  },
+                  { key: 'INCOME', label: 'CSV · somente receitas' },
+                  { key: 'EXPENSE', label: 'CSV · somente despesas' },
+                ],
+                onClick: ({ key }) =>
+                  void doExportCsv(key === 'all' ? 'all' : (key as LedgerType)),
+              }}
+            >
+              <Button icon={<DownloadOutlined />}>
+                Exportar CSV <DownOutlined />
+              </Button>
+            </Dropdown>
+            <Button icon={<PrinterOutlined />} type="default" onClick={doPrint}>
+              Imprimir
             </Button>
-          </Dropdown>
-          <Button icon={<PrinterOutlined />} type="default" onClick={doPrint}>
-            Imprimir
-          </Button>
-          <MonthSelector />
-        </Space>
-      </Space>
-      <Space wrap style={{ marginBottom: 12 }}>
-        {master && (
-          <>
-            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-              Novo lançamento
-            </Button>
-            <Button icon={<PlusOutlined />} onClick={openRecCreate}>
-              Nova receita/despesa recorrente
-            </Button>
-          </>
-        )}
-      </Space>
+            {master && (
+              <>
+                <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+                  Novo lançamento
+                </Button>
+                <Button icon={<PlusOutlined />} onClick={openRecCreate}>
+                  Nova receita/despesa recorrente
+                </Button>
+              </>
+            )}
+          </Space>
+        }
+        below={<MonthSelector />}
+      />
 
       <Card style={{ marginBottom: 16 }}>
         <Space wrap>
@@ -920,6 +1032,9 @@ export function TransactionsPage() {
               }))
             }
           />
+          {filtersActive && (
+            <Button onClick={clearFilters}>Limpar filtros</Button>
+          )}
           <Typography.Text type="secondary">
             {tableData.length}
             <Badge status="processing" />
@@ -989,10 +1104,30 @@ export function TransactionsPage() {
         loading={loading}
         dataSource={tableData}
         columns={columns}
-        pagination={false}
+        size="middle"
+        pagination={{
+          pageSize: 30,
+          showSizeChanger: true,
+          showTotal: (t) => `${t} item(s)`,
+        }}
         scroll={{ x: 'max-content' }}
+        onChange={onTableSortChange<TableRow>(setSort)}
         locale={{
-          emptyText: 'Sem movimentos neste mês nos filtros atuais.',
+          emptyText: (
+            <AppEmpty
+              filtered={filtersActive}
+              description={
+                filtersActive
+                  ? 'Sem movimentos neste mês nos filtros atuais.'
+                  : 'Sem movimentos neste mês.'
+              }
+              onClearFilters={filtersActive ? clearFilters : undefined}
+              actionLabel={
+                !filtersActive && master ? 'Novo lançamento' : undefined
+              }
+              onAction={!filtersActive && master ? openCreate : undefined}
+            />
+          ),
         }}
       />
 
@@ -1011,6 +1146,7 @@ export function TransactionsPage() {
                   pagination={{ pageSize: 8 }}
                   size="small"
                   scroll={{ x: 'max-content' }}
+                  onChange={onTableSortChange<RecurringSeries>(setSeriesSort)}
                 />
               ),
             },
@@ -1030,13 +1166,7 @@ export function TransactionsPage() {
             <Input />
           </Form.Item>
           <Form.Item name="amount" label="Valor" rules={[{ required: true }]}>
-            <InputNumber
-              addonBefore="R$"
-              style={{ width: '100%' }}
-              min={0.01}
-              step={10}
-              controls
-            />
+            <MoneyInput min={0.01} step={10} />
           </Form.Item>
           <Form.Item name="type" label="Tipo" rules={[{ required: true }]}>
             <Select
@@ -1149,12 +1279,7 @@ export function TransactionsPage() {
             label="Valor mensal"
             rules={[{ required: true }]}
           >
-            <InputNumber
-              addonBefore="R$"
-              style={{ width: '100%' }}
-              min={0.01}
-              step={10}
-            />
+            <MoneyInput min={0.01} step={10} />
           </Form.Item>
           <Form.Item name="type" label="Tipo" rules={[{ required: true }]}>
             <Select

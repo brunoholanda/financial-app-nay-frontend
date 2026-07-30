@@ -4,7 +4,6 @@ import {
   Row,
   Spin,
   Statistic,
-  Space,
   Typography,
 } from 'antd';
 import {
@@ -16,12 +15,14 @@ import {
 } from '@ant-design/icons';
 import { useTheme } from 'styled-components';
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { fetchDashboardSummary } from '../services/financeApi';
 import type { DashboardSummary, LedgerType } from '../types';
 import { Column, Pie } from '@ant-design/charts';
 import type { PieConfig } from '@ant-design/charts';
 import { usePeriodStore } from '../store/periodStore';
 import { MonthSelector } from '../components/MonthSelector';
+import { PageHeader } from '../components/PageHeader';
 
 function formatBRL(n: string | number) {
   const v = typeof n === 'number' ? n : Number.parseFloat(n);
@@ -80,6 +81,23 @@ function donutConfig(data: DonutDatum[], colors: string[]): PieConfig {
       }),
     },
   };
+}
+
+function ChartEmpty({
+  text,
+  to,
+  linkLabel,
+}: {
+  text: string;
+  to: string;
+  linkLabel: string;
+}) {
+  return (
+    <Typography.Text type="secondary">
+      {text}{' '}
+      <Link to={to}>{linkLabel}</Link>
+    </Typography.Text>
+  );
 }
 
 export function DashboardPage() {
@@ -202,226 +220,221 @@ export function DashboardPage() {
     [donutExpenseOrigin, theme.colors.expense],
   );
 
-  if (loading) {
-    return (
-      <div style={{ textAlign: 'center', padding: 48 }}>
-        <Spin size="large" />
-      </div>
-    );
-  }
-
   const balanceNum = Number.parseFloat(data?.balance ?? '0');
 
   return (
     <>
-      <Space
-        style={{
-          width: '100%',
-          justifyContent: 'space-between',
-          marginBottom: 16,
-          flexWrap: 'wrap',
-        }}
-        align="start"
-      >
-        <Typography.Title level={4} style={{ margin: 0 }}>
-          Dashboard · competência {String(m).padStart(2, '0')}/{y}
-        </Typography.Title>
-        <MonthSelector />
-      </Space>
+      <PageHeader
+        title={`Dashboard · competência ${String(m).padStart(2, '0')}/${y}`}
+        description="Resumo de receitas, despesas, economias e distribuição do mês."
+        below={<MonthSelector />}
+      />
 
-      <Row gutter={[16, 16]}>
-        <Col xs={24} md={8}>
-          <Card>
-            <Statistic
-              title="Receitas (único + recorrente)"
-              value={formatBRL(data?.totalIncome ?? '0')}
-              prefix={<ArrowUpOutlined style={{ color: theme.colors.income }} />}
-            />
-          </Card>
-        </Col>
-        <Col xs={24} md={8}>
-          <Card>
-            <Statistic
-              title="Despesas (único + recorrente)"
-              value={formatBRL(data?.totalExpense ?? '0')}
-              prefix={
-                <ArrowDownOutlined style={{ color: theme.colors.expense }} />
-              }
-            />
-          </Card>
-        </Col>
-        <Col xs={24} md={8}>
-          <Card>
-            <Statistic
-              title="Saldo no mês"
-              value={formatBRL(data?.balance ?? '0')}
-              prefix={
-                <WalletOutlined
-                  style={{
-                    color:
-                      balanceNum >= 0
-                        ? theme.colors.income
-                        : theme.colors.expense,
-                  }}
-                />
-              }
-            />
-          </Card>
-        </Col>
-      </Row>
-
-      <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
-        <Col xs={24} md={8}>
-          <Card>
-            <Statistic
-              title="Economia registrada neste mês"
-              value={formatBRL(data?.savingsInCompetenceMonth ?? '0')}
-              prefix={
-                <TrophyOutlined style={{ color: theme.colors.income }} />
-              }
-            />
-            {!savingsMonthHasData && (
-              <Typography.Text
-                type="secondary"
-                style={{ display: 'block', marginTop: 8, fontSize: 12 }}
-              >
-                Cadastre vantagens em Economias ou altere o mês no topo.
-              </Typography.Text>
-            )}
-          </Card>
-        </Col>
-        <Col xs={24} md={16}>
-          <Card title="Economias por mês (últimos 12 até esta competência)">
-            {!savingsChartHasBars ? (
-              <Typography.Text type="secondary">
-                Ainda não há economias registradas nesta janela de 12 meses.
-              </Typography.Text>
-            ) : (
-              <Column
-                height={280}
-                data={savingsBarData}
-                xField="mes"
-                yField="economia"
-                color={theme.colors.income}
-                tooltip={{
-                  title: '',
-                  formatter: (datum: { mes?: string; economia?: number }) => ({
-                    name: datum.mes ?? '',
-                    value: formatBRL(datum.economia ?? 0),
-                  }),
-                }}
+      <Spin spinning={loading}>
+        <Row gutter={[16, 16]}>
+          <Col xs={24} md={8}>
+            <Card>
+              <Statistic
+                title="Receitas (único + recorrente)"
+                value={formatBRL(data?.totalIncome ?? '0')}
+                prefix={<ArrowUpOutlined style={{ color: theme.colors.income }} />}
               />
-            )}
-          </Card>
-        </Col>
-      </Row>
-
-      <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
-        <Col xs={24} md={12}>
-          <Card size="small" title="Detalhe · receitas">
-            <Typography.Text type="secondary">
-              Únicos:{' '}
-              {formatBRL(data?.singlesIncomeTotal ?? '0')}
-            </Typography.Text>
-            <br />
-            <Typography.Text type="secondary">
-              <SyncOutlined /> Recorrentes:{' '}
-              {formatBRL(data?.recurringIncomeTotal ?? '0')}
-            </Typography.Text>
-          </Card>
-        </Col>
-        <Col xs={24} md={12}>
-          <Card size="small" title="Detalhe · despesas">
-            <Typography.Text type="secondary">
-              Únicas:{' '}
-              {formatBRL(data?.singlesExpenseTotal ?? '0')}
-            </Typography.Text>
-            <br />
-            <Typography.Text type="secondary">
-              <SyncOutlined /> Recorrentes:{' '}
-              {formatBRL(data?.recurringExpenseTotal ?? '0')}
-            </Typography.Text>
-          </Card>
-        </Col>
-      </Row>
-
-      <Typography.Title level={5} style={{ marginTop: 24, marginBottom: 8 }}>
-        Visão donut
-      </Typography.Title>
-      <Row gutter={[16, 16]}>
-        <Col xs={24} lg={12}>
-          <Card
-            size="small"
-            title="Receitas por categoria"
-          >
-            {incomePieConfig ? (
-              <Pie {...incomePieConfig} />
-            ) : (
-              <Typography.Text type="secondary">
-                Sem receitas por categoria neste mês.
-              </Typography.Text>
-            )}
-          </Card>
-        </Col>
-        <Col xs={24} lg={12}>
-          <Card size="small" title="Despesas por categoria">
-            {expensePieConfig ? (
-              <Pie {...expensePieConfig} />
-            ) : (
-              <Typography.Text type="secondary">
-                Sem despesas por categoria neste mês.
-              </Typography.Text>
-            )}
-          </Card>
-        </Col>
-        <Col xs={24} lg={12}>
-          <Card size="small" title="Receitas · únicos × recorrentes">
-            {incomeOriginPieConfig ? (
-              <Pie {...incomeOriginPieConfig} />
-            ) : (
-              <Typography.Text type="secondary">
-                Sem receitas neste recorte para compor o gráfico.
-              </Typography.Text>
-            )}
-          </Card>
-        </Col>
-        <Col xs={24} lg={12}>
-          <Card size="small" title="Despesas · únicos × recorrentes">
-            {expenseOriginPieConfig ? (
-              <Pie {...expenseOriginPieConfig} />
-            ) : (
-              <Typography.Text type="secondary">
-                Sem despesas neste recorte para compor o gráfico.
-              </Typography.Text>
-            )}
-          </Card>
-        </Col>
-      </Row>
-
-      <Row style={{ marginTop: 24 }}>
-        <Col span={24}>
-          <Card title="Por categoria nesta competência (colunas)">
-            {columnData.length === 0 ? (
-              <div style={{ color: theme.colors.textMuted }}>
-                Sem lançamentos nem recorrências neste mês.
-              </div>
-            ) : (
-              <Column
-                height={340}
-                data={columnData}
-                xField="categoria"
-                yField="valor"
-                seriesField="tipo"
-                isGroup={true}
-                colorField="tipo"
-                color={({ tipo }: { tipo: string }) =>
-                  tipo === 'Receita' ? theme.colors.income : theme.colors.expense
+            </Card>
+          </Col>
+          <Col xs={24} md={8}>
+            <Card>
+              <Statistic
+                title="Despesas (único + recorrente)"
+                value={formatBRL(data?.totalExpense ?? '0')}
+                prefix={
+                  <ArrowDownOutlined style={{ color: theme.colors.expense }} />
                 }
               />
-            )}
-          </Card>
-        </Col>
-      </Row>
+            </Card>
+          </Col>
+          <Col xs={24} md={8}>
+            <Card>
+              <Statistic
+                title="Saldo no mês"
+                value={formatBRL(data?.balance ?? '0')}
+                prefix={
+                  <WalletOutlined
+                    style={{
+                      color:
+                        balanceNum >= 0
+                          ? theme.colors.income
+                          : theme.colors.expense,
+                    }}
+                  />
+                }
+              />
+            </Card>
+          </Col>
+        </Row>
+
+        <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+          <Col xs={24} md={8}>
+            <Card>
+              <Statistic
+                title="Economia registrada neste mês"
+                value={formatBRL(data?.savingsInCompetenceMonth ?? '0')}
+                prefix={
+                  <TrophyOutlined style={{ color: theme.colors.income }} />
+                }
+              />
+              {!savingsMonthHasData && (
+                <Typography.Text
+                  type="secondary"
+                  style={{ display: 'block', marginTop: 8, fontSize: 12 }}
+                >
+                  Cadastre vantagens em{' '}
+                  <Link to="/economias">Economias</Link> ou altere o mês.
+                </Typography.Text>
+              )}
+            </Card>
+          </Col>
+          <Col xs={24} md={16}>
+            <Card title="Economias por mês (últimos 12 até esta competência)">
+              {!savingsChartHasBars ? (
+                <ChartEmpty
+                  text="Ainda não há economias registradas nesta janela de 12 meses."
+                  to="/economias"
+                  linkLabel="Ir para Economias"
+                />
+              ) : (
+                <Column
+                  height={280}
+                  data={savingsBarData}
+                  xField="mes"
+                  yField="economia"
+                  color={theme.colors.income}
+                  tooltip={{
+                    title: '',
+                    formatter: (datum: { mes?: string; economia?: number }) => ({
+                      name: datum.mes ?? '',
+                      value: formatBRL(datum.economia ?? 0),
+                    }),
+                  }}
+                />
+              )}
+            </Card>
+          </Col>
+        </Row>
+
+        <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+          <Col xs={24} md={12}>
+            <Card size="small" title="Detalhe · receitas">
+              <Typography.Text type="secondary">
+                Únicos:{' '}
+                {formatBRL(data?.singlesIncomeTotal ?? '0')}
+              </Typography.Text>
+              <br />
+              <Typography.Text type="secondary">
+                <SyncOutlined /> Recorrentes:{' '}
+                {formatBRL(data?.recurringIncomeTotal ?? '0')}
+              </Typography.Text>
+            </Card>
+          </Col>
+          <Col xs={24} md={12}>
+            <Card size="small" title="Detalhe · despesas">
+              <Typography.Text type="secondary">
+                Únicas:{' '}
+                {formatBRL(data?.singlesExpenseTotal ?? '0')}
+              </Typography.Text>
+              <br />
+              <Typography.Text type="secondary">
+                <SyncOutlined /> Recorrentes:{' '}
+                {formatBRL(data?.recurringExpenseTotal ?? '0')}
+              </Typography.Text>
+            </Card>
+          </Col>
+        </Row>
+
+        <Typography.Title level={5} style={{ marginTop: 24, marginBottom: 8 }}>
+          Visão donut
+        </Typography.Title>
+        <Row gutter={[16, 16]}>
+          <Col xs={24} lg={12}>
+            <Card size="small" title="Receitas por categoria">
+              {incomePieConfig ? (
+                <Pie {...incomePieConfig} />
+              ) : (
+                <ChartEmpty
+                  text="Sem receitas por categoria neste mês."
+                  to="/transactions"
+                  linkLabel="Ir para Lançamentos"
+                />
+              )}
+            </Card>
+          </Col>
+          <Col xs={24} lg={12}>
+            <Card size="small" title="Despesas por categoria">
+              {expensePieConfig ? (
+                <Pie {...expensePieConfig} />
+              ) : (
+                <ChartEmpty
+                  text="Sem despesas por categoria neste mês."
+                  to="/transactions"
+                  linkLabel="Ir para Lançamentos"
+                />
+              )}
+            </Card>
+          </Col>
+          <Col xs={24} lg={12}>
+            <Card size="small" title="Receitas · únicos × recorrentes">
+              {incomeOriginPieConfig ? (
+                <Pie {...incomeOriginPieConfig} />
+              ) : (
+                <ChartEmpty
+                  text="Sem receitas neste recorte para compor o gráfico."
+                  to="/transactions"
+                  linkLabel="Ir para Lançamentos"
+                />
+              )}
+            </Card>
+          </Col>
+          <Col xs={24} lg={12}>
+            <Card size="small" title="Despesas · únicos × recorrentes">
+              {expenseOriginPieConfig ? (
+                <Pie {...expenseOriginPieConfig} />
+              ) : (
+                <ChartEmpty
+                  text="Sem despesas neste recorte para compor o gráfico."
+                  to="/transactions"
+                  linkLabel="Ir para Lançamentos"
+                />
+              )}
+            </Card>
+          </Col>
+        </Row>
+
+        <Row style={{ marginTop: 24 }}>
+          <Col span={24}>
+            <Card title="Por categoria nesta competência (colunas)">
+              {columnData.length === 0 ? (
+                <ChartEmpty
+                  text="Sem lançamentos nem recorrências neste mês."
+                  to="/transactions"
+                  linkLabel="Ir para Lançamentos"
+                />
+              ) : (
+                <Column
+                  height={340}
+                  data={columnData}
+                  xField="categoria"
+                  yField="valor"
+                  seriesField="tipo"
+                  isGroup={true}
+                  colorField="tipo"
+                  color={({ tipo }: { tipo: string }) =>
+                    tipo === 'Receita' ? theme.colors.income : theme.colors.expense
+                  }
+                />
+              )}
+            </Card>
+          </Col>
+        </Row>
+      </Spin>
     </>
   );
 }

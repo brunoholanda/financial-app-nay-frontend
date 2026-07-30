@@ -6,6 +6,7 @@ import {
   RequireMaster,
   RequireWorkspace,
 } from './guards';
+import { MarketingLandingPage } from '../pages/MarketingLandingPage';
 import { LoginPage } from '../pages/LoginPage';
 import { DashboardPage } from '../pages/DashboardPage';
 import { WorkspacesPage } from '../pages/WorkspacesPage';
@@ -24,14 +25,14 @@ import { ContasPage } from '../pages/ContasPage';
 export function AppRoutes() {
   return (
     <Routes>
+      <Route path="/" element={<MarketingLandingPage />} />
+
       <Route element={<GuestOnly />}>
         <Route path="/login" element={<LoginPage />} />
       </Route>
 
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
-          <Route index element={<Navigate to="/dashboard" replace />} />
-
           <Route element={<RequireWorkspace />}>
             <Route path="dashboard" element={<DashboardPage />} />
             <Route path="transactions" element={<TransactionsPage />} />
@@ -56,7 +57,7 @@ export function AppRoutes() {
         </Route>
       </Route>
 
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }
