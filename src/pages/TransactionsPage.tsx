@@ -29,6 +29,7 @@ import {
   PlusOutlined,
   PrinterOutlined,
   StopOutlined,
+  UploadOutlined,
 } from '@ant-design/icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuthStore } from '../store/authStore';
@@ -60,6 +61,7 @@ import { MonthSelector } from '../components/MonthSelector';
 import { PageHeader } from '../components/PageHeader';
 import { AppEmpty } from '../components/AppEmpty';
 import { MoneyInput } from '../components/MoneyInput';
+import { OfxImportModal } from '../components/OfxImportModal';
 import {
   buildCsv,
   downloadCsvForExcel,
@@ -216,6 +218,7 @@ export function TransactionsPage() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelSeriesId, setCancelSeriesId] = useState<string | null>(null);
   const [cancelForm] = Form.useForm<{ reason: string }>();
+  const [ofxImportOpen, setOfxImportOpen] = useState(false);
 
   const [newCatOpen, setNewCatOpen] = useState(false);
   const [newCatTarget, setNewCatTarget] = useState<'tx' | 'rec'>('tx');
@@ -954,6 +957,12 @@ export function TransactionsPage() {
             </Button>
             {master && (
               <>
+                <Button
+                  icon={<UploadOutlined />}
+                  onClick={() => setOfxImportOpen(true)}
+                >
+                  Importar OFX
+                </Button>
                 <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
                   Novo lançamento
                 </Button>
@@ -1454,6 +1463,14 @@ export function TransactionsPage() {
           </Form.Item>
         </Form>
       </Modal>
+
+      {master && (
+        <OfxImportModal
+          open={ofxImportOpen}
+          onClose={() => setOfxImportOpen(false)}
+          onSuccess={() => detachPromise(reload())}
+        />
+      )}
     </div>
   );
 }

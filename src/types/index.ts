@@ -60,8 +60,47 @@ export interface Transaction {
   description: string | null;
   paymentSource: PaymentSource;
   workspaceAccountId: string | null;
+  /** FITID do OFX quando veio de importação bancária */
+  bankFitId?: string | null;
   category?: Category;
   workspaceAccount?: WorkspaceAccount | null;
+}
+
+export interface OfxPreviewRow {
+  fitId: string;
+  date: string;
+  amount: number;
+  type: LedgerType;
+  title: string;
+  description: string | null;
+  isDuplicate: boolean;
+}
+
+export interface OfxPreviewResponse {
+  workspaceAccountId: string;
+  rows: OfxPreviewRow[];
+}
+
+export interface OfxConfirmItem {
+  fitId: string;
+  date: string;
+  amount: number;
+  type: LedgerType;
+  title: string;
+  description?: string;
+  categoryId: string;
+}
+
+export interface OfxConfirmPayload {
+  workspaceAccountId: string;
+  items: OfxConfirmItem[];
+}
+
+export interface OfxImportResult {
+  imported: number;
+  skippedDuplicate: number;
+  failed: number;
+  errors: { fitId: string; message: string }[];
 }
 
 export interface RecurringMonthOccurrence {

@@ -9,6 +9,9 @@ import type {
   InvestmentCashflowRow,
   LedgerType,
   MonthMovements,
+  OfxConfirmPayload,
+  OfxImportResult,
+  OfxPreviewResponse,
   PaymentSource,
   RecurringSeries,
   Transaction,
@@ -691,6 +694,28 @@ export type BillsEmailDigestResult = {
 export async function sendBillsEmailDigest() {
   const { data } = await api.post<BillsEmailDigestResult>(
     '/bills/alerts/email-digest',
+  );
+  return data;
+}
+
+export async function previewOfxImport(
+  file: File,
+  workspaceAccountId: string,
+) {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('workspaceAccountId', workspaceAccountId);
+  const { data } = await api.post<OfxPreviewResponse>(
+    '/bank-import/preview',
+    form,
+  );
+  return data;
+}
+
+export async function confirmOfxImport(payload: OfxConfirmPayload) {
+  const { data } = await api.post<OfxImportResult>(
+    '/bank-import/confirm',
+    payload,
   );
   return data;
 }
