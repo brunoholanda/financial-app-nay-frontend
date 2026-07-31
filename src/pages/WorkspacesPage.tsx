@@ -5,6 +5,7 @@ import {
   List,
   Space,
   Tag,
+  Typography,
 } from 'antd';
 import { PlusOutlined, RightOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from 'react-router-dom';
@@ -15,9 +16,11 @@ import type { Workspace } from '../types';
 import { useAuthStore } from '../store/authStore';
 import { PageHeader } from '../components/PageHeader';
 import { AppEmpty } from '../components/AppEmpty';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 export function WorkspacesPage() {
   const { message } = App.useApp();
+  const isMobile = useIsMobile();
   const navigate = useNavigate();
   const activeWorkspaceId = useAuthStore((s) => s.activeWorkspaceId);
   const setActiveWorkspace = useAuthStore((s) => s.setActiveWorkspace);
@@ -68,7 +71,7 @@ export function WorkspacesPage() {
               placeholder="Buscar por nome…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              style={{ maxWidth: 360 }}
+              style={{ width: '100%', maxWidth: 360 }}
             />
           ) : undefined
         }
@@ -99,48 +102,70 @@ export function WorkspacesPage() {
               />
             ),
           }}
-          renderItem={(w) => (
-            <List.Item
-              actions={[
-                w.id !== activeWorkspaceId ? (
-                  <Button
-                    key="use"
-                    size="small"
-                    onClick={() => useWorkspace(w.id)}
-                  >
-                    Usar
-                  </Button>
-                ) : null,
+          renderItem={(w) => {
+            const actions = [
+              w.id !== activeWorkspaceId ? (
                 <Button
-                  key="open"
-                  type="primary"
+                  key="use"
                   size="small"
-                  onClick={() => navigate(`/workspaces/${w.id}`)}
+                  block={isMobile}
+                  onClick={() => useWorkspace(w.id)}
                 >
-                  Abrir <RightOutlined />
-                </Button>,
-              ].filter(Boolean)}
-            >
+                  Usar
+                </Button>
+              ) : null,
+              <Button
+                key="open"
+                type="primary"
+                size="small"
+                block={isMobile}
+                onClick={() => navigate(`/workspaces/${w.id}`)}
+              >
+                Abrir <RightOutlined />
+              </Button>,
+            ].filter(Boolean);
+
+            const meta = (
               <List.Item.Meta
                 title={
-                  <Space wrap>
-                    <span>{w.name}</span>
+                  <Space wrap size={6}>
+                    <span style={{ overflowWrap: 'anywhere' }}>{w.name}</span>
                     {w.id === activeWorkspaceId ? (
                       <Tag color="success">Ativo</Tag>
                     ) : null}
                   </Space>
                 }
                 description={
-                  <Space>
+                  <Space wrap size={6}>
                     <Tag color="blue">{w.businessType}</Tag>
-                    <span style={{ fontSize: 12, color: 'rgba(0,0,0,0.45)' }}>
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                       {new Date(w.createdAt).toLocaleDateString('pt-BR')}
-                    </span>
+                    </Typography.Text>
                   </Space>
                 }
               />
-            </List.Item>
-          )}
+            );
+
+            /* No mobile as ações vão abaixo, em largura total, para não comprimir o nome. */
+            if (isMobile) {
+              return (
+                <List.Item>
+                  <div style={{ width: '100%', minWidth: 0 }}>
+                    {meta}
+                    <Space
+                      size="small"
+                      style={{ marginTop: 10, width: '100%' }}
+                      styles={{ item: { flex: 1 } }}
+                    >
+                      {actions}
+                    </Space>
+                  </div>
+                </List.Item>
+              );
+            }
+
+            return <List.Item actions={actions}>{meta}</List.Item>;
+          }}
         />
       </Card>
     </div>

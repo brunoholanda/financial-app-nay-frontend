@@ -5,8 +5,10 @@ import {
   Input,
   Modal,
   Popconfirm,
+  Space,
   Table,
   Tag,
+  Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useAuthStore } from '../store/authStore';
@@ -21,6 +23,8 @@ import { PlusOutlined, TeamOutlined } from '@ant-design/icons';
 import { detachPromise } from '../utils/detachPromise';
 import { PageHeader } from '../components/PageHeader';
 import { AppEmpty } from '../components/AppEmpty';
+import { MobileCardList } from '../components/MobileCardList';
+import { useIsMobile } from '../hooks/useIsMobile';
 import {
   USER_SORT_FIELDS,
   compareBool,
@@ -40,6 +44,7 @@ interface Row {
 
 export function UsersPage() {
   const { message } = App.useApp();
+  const isMobile = useIsMobile();
   const activeWorkspaceId = useAuthStore((s) => s.activeWorkspaceId);
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
@@ -96,6 +101,46 @@ export function UsersPage() {
     await load();
   };
 
+  const emptyList = (
+    <AppEmpty
+      description="Sem usuários cliente neste espaço."
+      actionLabel="Novo cliente"
+      onAction={openCreate}
+    />
+  );
+
+  const toggleActiveButton = (r: Row) => (
+    <Popconfirm
+      title={
+        r.isActive
+          ? 'Inativar este usuário? Ele deixará de conseguir entrar no sistema.'
+          : 'Reativar este usuário?'
+      }
+      okText={r.isActive ? 'Inativar' : 'Reativar'}
+      cancelText="Cancelar"
+      okButtonProps={r.isActive ? { danger: true } : undefined}
+      onConfirm={() =>
+        detachPromise(
+          (async () => {
+            await setClientUserActive(r.id, !r.isActive);
+            message.success(
+              r.isActive ? 'Usuário inativado.' : 'Usuário reativado.',
+            );
+            await load();
+          })(),
+        )
+      }
+    >
+      <Button
+        size="small"
+        type={r.isActive ? 'default' : 'primary'}
+        danger={r.isActive}
+      >
+        {r.isActive ? 'Inativar' : 'Reativar'}
+      </Button>
+    </Popconfirm>
+  );
+
   const columns: ColumnsType<Row> = [
     {
       title: 'Nome',
@@ -135,33 +180,7 @@ export function UsersPage() {
       title: 'Ações',
       key: 'act',
       width: 200,
-      render: (_, r) => (
-        <Popconfirm
-          title={
-            r.isActive
-              ? 'Inativar este usuário? Ele deixará de conseguir entrar no sistema.'
-              : 'Reativar este usuário?'
-          }
-          okText={r.isActive ? 'Inativar' : 'Reativar'}
-          cancelText="Cancelar"
-          okButtonProps={r.isActive ? { danger: true } : undefined}
-          onConfirm={() =>
-            detachPromise(
-              (async () => {
-                await setClientUserActive(r.id, !r.isActive);
-                message.success(
-                  r.isActive ? 'Usuário inativado.' : 'Usuário reativado.',
-                );
-                await load();
-              })(),
-            )
-          }
-        >
-          <Button size="small" type={r.isActive ? 'default' : 'primary'} danger={r.isActive}>
-            {r.isActive ? 'Inativar' : 'Reativar'}
-          </Button>
-        </Popconfirm>
-      ),
+      render: (_, r) => toggleActiveButton(r),
     },
   ];
 
@@ -182,31 +201,59 @@ export function UsersPage() {
           </Button>
         }
       />
-      <Card>
-        <Table
-          rowKey="id"
+      {isMobile ? (
+        <MobileCardList
+          items={rows}
           loading={loading}
-          dataSource={rows}
-          columns={columns}
-          size="middle"
-          scroll={{ x: 'max-content' }}
-          pagination={{
-            pageSize: 20,
-            showSizeChanger: true,
-            showTotal: (t) => `${t} item(s)`,
-          }}
-          onChange={onTableSortChange<Row>(setSort)}
-          locale={{
-            emptyText: (
-              <AppEmpty
-                description="Sem usuários cliente neste espaço."
-                actionLabel="Novo cliente"
-                onAction={openCreate}
-              />
-            ),
-          }}
+          pageSize={20}
+          rowKey={(r) => r.id}
+          empty={emptyList}
+          renderItem={(r) => (
+            <Card size="small" styles={{ body: { padding: 14 } }}>
+              <Typography.Text strong style={{ display: 'block' }}>
+                {r.name}
+              </Typography.Text>
+              <Typography.Text
+                type="secondary"
+                style={{
+                  fontSize: 13,
+                  display: 'block',
+                  overflowWrap: 'anywhere',
+                }}
+              >
+                {r.email}
+              </Typography.Text>
+              <Space size={4} wrap style={{ marginTop: 8 }}>
+                <Tag color="geekblue">Cliente (leitura)</Tag>
+                {r.isActive ? (
+                  <Tag color="success">Ativo</Tag>
+                ) : (
+                  <Tag color="default">Inativo</Tag>
+                )}
+              </Space>
+              <div style={{ marginTop: 12 }}>{toggleActiveButton(r)}</div>
+            </Card>
+          )}
         />
-      </Card>
+      ) : (
+        <Card>
+          <Table
+            rowKey="id"
+            loading={loading}
+            dataSource={rows}
+            columns={columns}
+            size="middle"
+            scroll={{ x: 'max-content' }}
+            pagination={{
+              pageSize: 20,
+              showSizeChanger: true,
+              showTotal: (t) => `${t} item(s)`,
+            }}
+            onChange={onTableSortChange<Row>(setSort)}
+            locale={{ emptyText: emptyList }}
+          />
+        </Card>
+      )}
 
       <Modal
         open={open}

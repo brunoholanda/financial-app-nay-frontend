@@ -1,19 +1,28 @@
-import { api } from './api';
+import { api } from "./api";
 import type {
   AuthUser,
+  BillingPlan,
+  BillingStatus,
   Category,
   DashboardSummary,
+  DocumentQuota,
+  PlanChangeResult,
+  PlanTier,
   SavingsEntry,
   Investment,
   InvestmentAnalyticsSummary,
   InvestmentCashflowRow,
   LedgerType,
+  LoginResult,
+  LoginSession,
+  LoginTwoFactorChallenge,
   MonthMovements,
   OfxConfirmPayload,
   OfxImportResult,
   OfxPreviewResponse,
   PaymentSource,
   RecurringSeries,
+  SignupPayload,
   Transaction,
   Workspace,
   WorkspaceAccount,
@@ -30,19 +39,227 @@ import type {
   InsuranceCoverageItem,
   WorkspaceBill,
   BillsAlertsResponse,
-} from '../types';
-import type { ListSortParams } from '../utils/tableSort';
+  BillingInvoice,
+  CreateTicketPayload,
+  ManagedUser,
+  ManagedUserDetail,
+  ManagedUserFilters,
+  ManagerOverview,
+  ManagerPayments,
+  Ticket,
+  TicketDetail,
+  TicketFilters,
+  TicketPriority,
+  TicketStatus,
+  UpdateManagedUserPayload,
+} from "../types";
+import type { ListSortParams } from "../utils/tableSort";
 
-export async function login(email: string, password: string) {
-  const { data } = await api.post<{
-    access_token: string;
-    user: AuthUser;
-  }>('/auth/login', { email, password });
+/** Cadastro público com teste grátis; já retorna a sessão autenticada. */
+export async function signup(payload: SignupPayload) {
+  const { data } = await api.post<LoginSession>("/auth/signup", payload);
   return data;
 }
 
+/** Valores do plano (público): dias de teste e preço da licença. */
+export async function fetchBillingPlan() {
+  const { data } = await api.get<BillingPlan>("/billing/plan");
+  return data;
+}
+
+export async function fetchBillingStatus() {
+  const { data } = await api.get<BillingStatus>("/billing/subscription");
+  return data;
+}
+
+export async function createCheckoutSession(tier: PlanTier = "STANDARD") {
+  const { data } = await api.post<{ url: string }>("/billing/checkout", {
+    tier,
+  });
+  return data;
+}
+
+/** Sobe para o Premium ou volta ao plano padrão. */
+export async function changeBillingPlan(tier: PlanTier) {
+  const { data } = await api.post<PlanChangeResult>("/billing/plan", { tier });
+  return data;
+}
+
+export async function createBillingPortalSession() {
+  const { data } = await api.post<{ url: string }>("/billing/portal");
+  return data;
+}
+
+/** Reconsulta o Stripe (usado no retorno do checkout). */
+export async function syncBillingStatus() {
+  const { data } = await api.post<BillingStatus>("/billing/sync");
+  return data;
+}
+
+/* ---------------- chamados do usuário ---------------- */
+
+export async function fetchMyTickets(filters?: TicketFilters) {
+  const { data } = await api.get<Ticket[]>("/tickets", { params: filters });
+  return data;
+}
+
+export async function fetchMyTicket(id: string) {
+  const { data } = await api.get<TicketDetail>(`/tickets/${id}`);
+  return data;
+}
+
+export async function fetchTicketsUnreadCount() {
+  const { data } = await api.get<{ unread: number }>("/tickets/unread-count");
+  return data.unread;
+}
+
+export async function createTicket(payload: CreateTicketPayload) {
+  const { data } = await api.post<TicketDetail>("/tickets", payload);
+  return data;
+}
+
+export async function replyTicket(id: string, body: string) {
+  const { data } = await api.post<TicketDetail>(`/tickets/${id}/messages`, {
+    body,
+  });
+  return data;
+}
+
+export async function closeTicket(id: string) {
+  const { data } = await api.post<TicketDetail>(`/tickets/${id}/close`);
+  return data;
+}
+
+/* ---------------- área de gestão ---------------- */
+
+export async function fetchManagerOverview() {
+  const { data } = await api.get<ManagerOverview>("/manager/overview");
+  return data;
+}
+
+export async function fetchManagedUsers(filters?: ManagedUserFilters) {
+  const { data } = await api.get<ManagedUser[]>("/manager/users", {
+    params: filters,
+  });
+  return data;
+}
+
+export async function fetchManagedUser(id: string) {
+  const { data } = await api.get<ManagedUserDetail>(`/manager/users/${id}`);
+  return data;
+}
+
+export async function updateManagedUser(
+  id: string,
+  payload: UpdateManagedUserPayload,
+) {
+  const { data } = await api.patch<ManagedUserDetail>(
+    `/manager/users/${id}`,
+    payload,
+  );
+  return data;
+}
+
+/** Reconsulta no Stripe a assinatura de uma conta específica. */
+export async function syncManagedUser(id: string) {
+  const { data } = await api.post<ManagedUserDetail>(
+    `/manager/users/${id}/sync`,
+  );
+  return data;
+}
+
+export async function fetchManagerPayments(filters?: ManagedUserFilters) {
+  const { data } = await api.get<ManagerPayments>("/manager/payments", {
+    params: filters,
+  });
+  return data;
+}
+
+export async function fetchManagedUserInvoices(id: string) {
+  const { data } = await api.get<BillingInvoice[]>(
+    `/manager/payments/${id}/invoices`,
+  );
+  return data;
+}
+
+/** Reconciliação manual de todas as assinaturas conhecidas. */
+export async function reconcileAllSubscriptions() {
+  const { data } = await api.post<{
+    checked: number;
+    updated: number;
+    failed: number;
+  }>("/manager/payments/reconcile");
+  return data;
+}
+
+export async function fetchManagerTickets(filters?: TicketFilters) {
+  const { data } = await api.get<Ticket[]>("/manager/tickets", {
+    params: filters,
+  });
+  return data;
+}
+
+export async function fetchManagerTicket(id: string) {
+  const { data } = await api.get<TicketDetail>(`/manager/tickets/${id}`);
+  return data;
+}
+
+export async function replyManagerTicket(
+  id: string,
+  body: string,
+  internal = false,
+) {
+  const { data } = await api.post<TicketDetail>(
+    `/manager/tickets/${id}/messages`,
+    { body, internal },
+  );
+  return data;
+}
+
+export async function updateManagerTicket(
+  id: string,
+  payload: { status?: TicketStatus; priority?: TicketPriority },
+) {
+  const { data } = await api.patch<TicketDetail>(
+    `/manager/tickets/${id}`,
+    payload,
+  );
+  return data;
+}
+
+export async function login(email: string, password: string) {
+  const { data } = await api.post<LoginResult>("/auth/login", {
+    email,
+    password,
+  });
+  return data;
+}
+
+/** Conclui o login informando o código de 6 dígitos recebido por e-mail. */
+export async function verifyLoginCode(challengeId: string, code: string) {
+  const { data } = await api.post<LoginSession>("/auth/login/verify", {
+    challengeId,
+    code,
+  });
+  return data;
+}
+
+export async function resendLoginCode(challengeId: string) {
+  const { data } = await api.post<LoginTwoFactorChallenge>(
+    "/auth/login/resend",
+    { challengeId },
+  );
+  return data;
+}
+
+export function isTwoFactorChallenge(
+  result: LoginResult,
+): result is LoginTwoFactorChallenge {
+  return "twoFactorRequired" in result && result.twoFactorRequired;
+}
+
 export async function fetchAuthMe() {
-  const { data } = await api.get<AuthUser>('/auth/me');
+  const { data } = await api.get<AuthUser>("/auth/me");
   return data;
 }
 
@@ -51,14 +268,14 @@ export async function updateNotificationPrefs(payload: {
   emailNotifyInsurances?: boolean;
 }) {
   const { data } = await api.patch<AuthUser>(
-    '/auth/me/notification-prefs',
+    "/auth/me/notification-prefs",
     payload,
   );
   return data;
 }
 
 export async function fetchWorkspaces() {
-  const { data } = await api.get<Workspace[]>('/workspaces');
+  const { data } = await api.get<Workspace[]>("/workspaces");
   return data;
 }
 
@@ -71,7 +288,7 @@ export async function createWorkspace(payload: {
   bankingDocument?: string;
   bankingNotes?: string;
 }) {
-  const { data } = await api.post<Workspace>('/workspaces', payload);
+  const { data } = await api.post<Workspace>("/workspaces", payload);
   return data;
 }
 
@@ -99,7 +316,7 @@ export async function fetchWorkspace(id: string) {
 }
 
 export async function fetchWorkspaceAccounts(params?: ListSortParams) {
-  const { data } = await api.get<WorkspaceAccount[]>('/workspace-accounts', {
+  const { data } = await api.get<WorkspaceAccount[]>("/workspace-accounts", {
     params,
   });
   return data;
@@ -114,7 +331,7 @@ export async function createWorkspaceAccount(payload: {
   pixKeySecondary?: string;
 }) {
   const { data } = await api.post<WorkspaceAccount>(
-    '/workspace-accounts',
+    "/workspace-accounts",
     payload,
   );
   return data;
@@ -143,7 +360,7 @@ export async function deleteWorkspaceAccount(id: string) {
 }
 
 export async function fetchCategories(params?: ListSortParams) {
-  const { data } = await api.get<Category[]>('/categories', { params });
+  const { data } = await api.get<Category[]>("/categories", { params });
   return data;
 }
 
@@ -151,7 +368,7 @@ export async function createCategory(payload: {
   name: string;
   type: LedgerType;
 }) {
-  const { data } = await api.post<Category>('/categories', payload);
+  const { data } = await api.post<Category>("/categories", payload);
   return data;
 }
 
@@ -167,15 +384,17 @@ export async function deleteCategory(id: string) {
   await api.delete(`/categories/${id}`);
 }
 
-export async function fetchMonthlyMovements(params: {
-  year: number;
-  month: number;
-  categoryId?: string;
-  type?: LedgerType;
-  paymentSource?: PaymentSource;
-  workspaceAccountId?: string;
-} & ListSortParams) {
-  const { data } = await api.get<MonthMovements>('/transactions', {
+export async function fetchMonthlyMovements(
+  params: {
+    year: number;
+    month: number;
+    categoryId?: string;
+    type?: LedgerType;
+    paymentSource?: PaymentSource;
+    workspaceAccountId?: string;
+  } & ListSortParams,
+) {
+  const { data } = await api.get<MonthMovements>("/transactions", {
     params,
   });
   return data;
@@ -191,7 +410,7 @@ export async function createTransaction(payload: {
   paymentSource: PaymentSource;
   workspaceAccountId?: string;
 }) {
-  const { data } = await api.post<Transaction>('/transactions', payload);
+  const { data } = await api.post<Transaction>("/transactions", payload);
   return data;
 }
 
@@ -220,14 +439,14 @@ export async function fetchDashboardSummary(params?: {
   year?: number;
   month?: number;
 }) {
-  const { data } = await api.get<DashboardSummary>('/dashboard/summary', {
+  const { data } = await api.get<DashboardSummary>("/dashboard/summary", {
     params,
   });
   return data;
 }
 
 export async function fetchSavingsEntries(params?: ListSortParams) {
-  const { data } = await api.get<SavingsEntry[]>('/savings', { params });
+  const { data } = await api.get<SavingsEntry[]>("/savings", { params });
   return data;
 }
 
@@ -238,7 +457,7 @@ export async function createSavingsEntry(payload: {
   date: string;
   description?: string;
 }) {
-  const { data } = await api.post<SavingsEntry>('/savings', payload);
+  const { data } = await api.post<SavingsEntry>("/savings", payload);
   return data;
 }
 
@@ -252,10 +471,7 @@ export async function updateSavingsEntry(
     description: string | null;
   }>,
 ) {
-  const { data } = await api.patch<SavingsEntry>(
-    `/savings/${id}`,
-    payload,
-  );
+  const { data } = await api.patch<SavingsEntry>(`/savings/${id}`, payload);
   return data;
 }
 
@@ -263,16 +479,24 @@ export async function deleteSavingsEntry(id: string) {
   await api.delete(`/savings/${id}`);
 }
 
-export async function fetchWorkspaceDocuments(params?: {
-  scope?: WorkspaceDocumentScope;
-  kind?: WorkspaceDocumentKind;
-  q?: string;
-  createdFrom?: string;
-  createdTo?: string;
-} & ListSortParams) {
-  const { data } = await api.get<WorkspaceDocument[]>('/documents', {
+export async function fetchWorkspaceDocuments(
+  params?: {
+    scope?: WorkspaceDocumentScope;
+    kind?: WorkspaceDocumentKind;
+    q?: string;
+    createdFrom?: string;
+    createdTo?: string;
+  } & ListSortParams,
+) {
+  const { data } = await api.get<WorkspaceDocument[]>("/documents", {
     params,
   });
+  return data;
+}
+
+/** Quanto da cota de documentos do plano já foi usada. */
+export async function fetchDocumentQuota() {
+  const { data } = await api.get<DocumentQuota>("/documents/quota");
   return data;
 }
 
@@ -283,13 +507,13 @@ export async function uploadWorkspaceDocument(payload: {
   description?: string;
 }) {
   const fd = new FormData();
-  fd.append('file', payload.file);
-  fd.append('kind', payload.kind);
-  fd.append('personScope', payload.personScope);
+  fd.append("file", payload.file);
+  fd.append("kind", payload.kind);
+  fd.append("personScope", payload.personScope);
   if (payload.description?.trim()) {
-    fd.append('description', payload.description.trim());
+    fd.append("description", payload.description.trim());
   }
-  const { data } = await api.post<WorkspaceDocument>('/documents', fd, {
+  const { data } = await api.post<WorkspaceDocument>("/documents", fd, {
     timeout: 120000,
   });
   return data;
@@ -319,25 +543,25 @@ export async function downloadWorkspaceDocumentFile(
   fallbackFileName: string,
 ) {
   const res = await api.get<Blob>(`/documents/${id}/file`, {
-    responseType: 'blob',
+    responseType: "blob",
     timeout: 120000,
   });
-  const cd = res.headers['content-disposition'];
+  const cd = res.headers["content-disposition"];
   let name = fallbackFileName;
-  if (typeof cd === 'string') {
+  if (typeof cd === "string") {
     const star = /filename\*=UTF-8''([^;\s]+)/i.exec(cd);
     const plain = /filename="([^"]+)"/i.exec(cd);
     const raw = star?.[1] ?? plain?.[1];
     if (raw) {
       try {
-        name = decodeURIComponent(raw.replace(/^"|"$/g, ''));
+        name = decodeURIComponent(raw.replace(/^"|"$/g, ""));
       } catch {
         name = raw;
       }
     }
   }
   const url = URL.createObjectURL(res.data);
-  const a = document.createElement('a');
+  const a = document.createElement("a");
   a.href = url;
   a.download = name;
   document.body.appendChild(a);
@@ -347,7 +571,7 @@ export async function downloadWorkspaceDocumentFile(
 }
 
 export async function fetchRecurringSeries(params?: ListSortParams) {
-  const { data } = await api.get<RecurringSeries[]>('/recurring', { params });
+  const { data } = await api.get<RecurringSeries[]>("/recurring", { params });
   return data;
 }
 
@@ -363,7 +587,7 @@ export async function createRecurringSeries(payload: {
   paymentSource: PaymentSource;
   workspaceAccountId?: string;
 }) {
-  const { data } = await api.post<RecurringSeries>('/recurring', payload);
+  const { data } = await api.post<RecurringSeries>("/recurring", payload);
   return data;
 }
 
@@ -393,12 +617,9 @@ export async function cancelRecurringSeries(
   id: string,
   cancellationReason: string,
 ) {
-  const { data } = await api.post<RecurringSeries>(
-    `/recurring/${id}/cancel`,
-    {
-      cancellationReason,
-    },
-  );
+  const { data } = await api.post<RecurringSeries>(`/recurring/${id}/cancel`, {
+    cancellationReason,
+  });
   return data;
 }
 
@@ -408,24 +629,21 @@ export async function createClientUser(payload: {
   password: string;
   workspaceId: string;
 }) {
-  const { data } = await api.post('/users/clients', payload);
+  const { data } = await api.post("/users/clients", payload);
   return data as AuthUser;
 }
 
 export async function setClientUserActive(id: string, isActive: boolean) {
-  const { data } = await api.patch<AuthUser>(
-    `/users/clients/${id}/active`,
-    {
-      isActive,
-    },
-  );
+  const { data } = await api.patch<AuthUser>(`/users/clients/${id}/active`, {
+    isActive,
+  });
   return data;
 }
 
 export async function fetchWorkspaceUsers(
   params?: ListSortParams,
 ): Promise<AuthUser[]> {
-  const { data } = await api.get<AuthUser[]>('/users', { params });
+  const { data } = await api.get<AuthUser[]>("/users", { params });
   return data;
 }
 
@@ -433,17 +651,19 @@ export async function fetchWorkspaceUsers(
 
 export async function fetchInvestmentsAnalytics() {
   const { data } = await api.get<InvestmentAnalyticsSummary>(
-    '/investments/analytics/summary',
+    "/investments/analytics/summary",
   );
   return data;
 }
 
-export async function fetchInvestments(params?: {
-  workspaceAccountId?: string;
-  type?: string;
-  liquidity?: string;
-} & ListSortParams) {
-  const { data } = await api.get<Investment[]>('/investments', {
+export async function fetchInvestments(
+  params?: {
+    workspaceAccountId?: string;
+    type?: string;
+    liquidity?: string;
+  } & ListSortParams,
+) {
+  const { data } = await api.get<Investment[]>("/investments", {
     params,
   });
   return data;
@@ -468,7 +688,7 @@ export async function createInvestment(payload: {
   endDate?: string | null;
   liquidity: string;
 }) {
-  const { data } = await api.post<Investment>('/investments', payload);
+  const { data } = await api.post<Investment>("/investments", payload);
   return data;
 }
 
@@ -500,7 +720,7 @@ export async function deleteInvestment(id: string) {
 export async function createInvestmentCashflow(
   investmentId: string,
   payload: {
-    kind: 'APORTE' | 'RESGATE';
+    kind: "APORTE" | "RESGATE";
     amount: number;
     date: string;
   },
@@ -537,10 +757,9 @@ export async function fetchYieldHistory(
   investmentId: string,
   params?: ListSortParams,
 ) {
-  const { data } = await api.get(
-    `/investments/${investmentId}/yield-points`,
-    { params },
-  );
+  const { data } = await api.get(`/investments/${investmentId}/yield-points`, {
+    params,
+  });
   return data as YieldHistoryRow[];
 }
 
@@ -569,14 +788,14 @@ export async function fetchInvestmentYieldMonthly(
 /* ——— Seguros ——— */
 
 export async function fetchInsurances(params?: ListSortParams) {
-  const { data } = await api.get<WorkspaceInsurance[]>('/insurances', {
+  const { data } = await api.get<WorkspaceInsurance[]>("/insurances", {
     params,
   });
   return data;
 }
 
 export async function fetchInsuranceAlerts() {
-  const { data } = await api.get<InsuranceAlertsResponse>('/insurances/alerts');
+  const { data } = await api.get<InsuranceAlertsResponse>("/insurances/alerts");
   return data;
 }
 
@@ -596,7 +815,7 @@ export async function createWorkspaceInsurance(payload: {
   alertDaysBefore?: number;
   notes?: string | null;
 }) {
-  const { data } = await api.post<WorkspaceInsurance>('/insurances', payload);
+  const { data } = await api.post<WorkspaceInsurance>("/insurances", payload);
   return data;
 }
 
@@ -633,12 +852,12 @@ export async function deleteWorkspaceInsurance(id: string) {
 /* ——— Contas a pagar ——— */
 
 export async function fetchBills(params?: ListSortParams) {
-  const { data } = await api.get<WorkspaceBill[]>('/bills', { params });
+  const { data } = await api.get<WorkspaceBill[]>("/bills", { params });
   return data;
 }
 
 export async function fetchBillsAlerts() {
-  const { data } = await api.get<BillsAlertsResponse>('/bills/alerts');
+  const { data } = await api.get<BillsAlertsResponse>("/bills/alerts");
   return data;
 }
 
@@ -651,7 +870,7 @@ export async function createWorkspaceBill(payload: {
   recurrenceEndDate?: string;
   notes?: string | null;
 }) {
-  const { data } = await api.post<WorkspaceBill>('/bills', payload);
+  const { data } = await api.post<WorkspaceBill>("/bills", payload);
   return data;
 }
 
@@ -679,7 +898,7 @@ export async function payWorkspaceBill(
   id: string,
   payload: {
     paidAt: string;
-    paymentSource: Extract<PaymentSource, 'CASH' | 'CREDIT_CARD'>;
+    paymentSource: Extract<PaymentSource, "CASH" | "CREDIT_CARD">;
     workspaceAccountId?: string;
     createTransaction?: boolean;
     categoryId?: string;
@@ -709,7 +928,7 @@ export type BillsEmailDigestResult = {
 /** Dispara o digest de contas vencidas / vencem hoje (MASTER). */
 export async function sendBillsEmailDigest() {
   const { data } = await api.post<BillsEmailDigestResult>(
-    '/bills/alerts/email-digest',
+    "/bills/alerts/email-digest",
   );
   return data;
 }
@@ -734,20 +953,17 @@ export type InsurancesEmailDigestResult = {
 /** Dispara o digest de seguros vencidos / a vencer (MASTER). */
 export async function sendInsurancesEmailDigest() {
   const { data } = await api.post<InsurancesEmailDigestResult>(
-    '/insurances/alerts/email-digest',
+    "/insurances/alerts/email-digest",
   );
   return data;
 }
 
-export async function previewOfxImport(
-  file: File,
-  workspaceAccountId: string,
-) {
+export async function previewOfxImport(file: File, workspaceAccountId: string) {
   const form = new FormData();
-  form.append('file', file);
-  form.append('workspaceAccountId', workspaceAccountId);
+  form.append("file", file);
+  form.append("workspaceAccountId", workspaceAccountId);
   const { data } = await api.post<OfxPreviewResponse>(
-    '/bank-import/preview',
+    "/bank-import/preview",
     form,
   );
   return data;
@@ -755,7 +971,7 @@ export async function previewOfxImport(
 
 export async function confirmOfxImport(payload: OfxConfirmPayload) {
   const { data } = await api.post<OfxImportResult>(
-    '/bank-import/confirm',
+    "/bank-import/confirm",
     payload,
   );
   return data;

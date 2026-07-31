@@ -22,6 +22,10 @@ const Card = styled.div`
   border-radius: 12px;
   border: 1px solid ${(p) => p.theme.colors.border};
   background: ${(p) => p.theme.colors.card};
+
+  @media (max-width: 575px) {
+    padding: 20px 16px;
+  }
 `;
 
 export function OcultoPage() {

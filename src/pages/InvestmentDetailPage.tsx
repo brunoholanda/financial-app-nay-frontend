@@ -64,6 +64,7 @@ import {
 import { PageHeader } from '../components/PageHeader';
 import { AppEmpty } from '../components/AppEmpty';
 import { MoneyInput } from '../components/MoneyInput';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 function brl(n: string | number) {
   const v = typeof n === 'number' ? n : Number.parseFloat(String(n));
@@ -72,6 +73,7 @@ function brl(n: string | number) {
 
 export function InvestmentDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const isMobile = useIsMobile();
   const navigate = useNavigate();
   const master = useAuthStore((s) => s.user?.role === 'MASTER');
   const { modal, message } = App.useApp();
@@ -323,12 +325,12 @@ export function InvestmentDetailPage() {
       {row && (
         <>
           <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-            <Col xs={24} sm={8}>
+            <Col xs={12} sm={8}>
               <Card size="small">
                 <Statistic title="Investido" value={brl(row.investedAmount)} />
               </Card>
             </Col>
-            <Col xs={24} sm={8}>
+            <Col xs={12} sm={8}>
               <Card size="small">
                 <Statistic title="Valor atual" value={brl(row.currentAmount)} />
               </Card>
@@ -358,7 +360,7 @@ export function InvestmentDetailPage() {
           >
             {lineData.length > 1 ? (
               <Line
-                height={280}
+                height={isMobile ? 220 : 280}
                 data={lineData}
                 xField="dataLabel"
                 yField="valor"
@@ -372,7 +374,7 @@ export function InvestmentDetailPage() {
           </Card>
 
           <Card size="small" style={{ marginBottom: 16 }}>
-            <Descriptions column={2} bordered size="small">
+            <Descriptions column={{ xs: 1, sm: 2 }} bordered size="small">
               <Descriptions.Item label="Conta">
                 {row.workspaceAccount?.name ?? '—'}
               </Descriptions.Item>

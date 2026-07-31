@@ -1,7 +1,9 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { message as antMessage } from 'antd';
 import { useAuthStore } from '../store/authStore';
+import { useBillingStore } from '../store/billingStore';
 import { isJwtExpired } from '../utils/jwt';
+import { LOCALLY_HANDLED_CODES } from '../utils/apiError';
 
 const baseURL =
   import.meta.env.VITE_API_URL?.replace(/\/$/, '') ?? 'http://localhost:3000';
@@ -58,13 +60,14 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 
 api.interceptors.response.use(
   (res) => res,
-  (err: AxiosError<{ message?: unknown }>) => {
+  (err: AxiosError<{ message?: unknown; code?: unknown }>) => {
     if (err.code === 'ERR_SESSION_EXPIRED') {
       return Promise.reject(err);
     }
 
     const status = err.response?.status;
-    const body = err.response?.data as { message?: unknown } | undefined;
+    const body = err.response?.data as
+      { message?: unknown; code?: unknown } | undefined;
     let msg = body?.message;
     let text = err.message;
 
@@ -85,14 +88,26 @@ api.interceptors.response.use(
     }
 
     const url = err.config?.url ?? '';
-    const isLogin = url.includes('auth/login');
+    const isAuthFlow =
+      url.includes('auth/login') || url.includes('auth/signup');
 
-    if (status === 401 && !isLogin) {
+    if (status === 401 && !isAuthFlow) {
       forceLogoutExpiredSession(true);
       return Promise.reject(err);
     }
 
-    if (!isLogin) {
+    // Licença vencida: o layout redireciona para a tela de assinatura.
+    if (status === 402) {
+      useBillingStore.getState().setBlocked(true);
+      return Promise.reject(err);
+    }
+
+    // Erros com código tratado pela própria tela (ex.: convite ao upgrade).
+    const handledLocally =
+      typeof body?.code === 'string' &&
+      LOCALLY_HANDLED_CODES.includes(body.code);
+
+    if (!isAuthFlow && !handledLocally) {
       antMessage.error(text || 'Erro na requisição');
     }
     return Promise.reject(err);

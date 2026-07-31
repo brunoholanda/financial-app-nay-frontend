@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import type { AuthUser } from '../types';
 import { isJwtExpired } from '../utils/jwt';
 import { useWorkspacePrefsStore } from './workspacePrefsStore';
+import { useBillingStore } from './billingStore';
 
 interface AuthState {
   token: string | null;
@@ -25,6 +26,7 @@ export const useAuthStore = create<AuthState>()(
       activeWorkspaceId: null,
       setSession: (token, user) =>
         set(() => {
+          useBillingStore.getState().setBlocked(false);
           if (user.role === 'USER') {
             return {
               token,
@@ -32,8 +34,9 @@ export const useAuthStore = create<AuthState>()(
               activeWorkspaceId: user.workspaceId,
             };
           }
-          const preferred =
-            useWorkspacePrefsStore.getState().getDefaultWorkspaceId(user.id);
+          const preferred = useWorkspacePrefsStore
+            .getState()
+            .getDefaultWorkspaceId(user.id);
           return {
             token,
             user,
@@ -42,8 +45,10 @@ export const useAuthStore = create<AuthState>()(
         }),
       setUser: (user) => set({ user }),
       setActiveWorkspace: (activeWorkspaceId) => set({ activeWorkspaceId }),
-      logout: () =>
-        set({ token: null, user: null, activeWorkspaceId: null }),
+      logout: () => {
+        useBillingStore.getState().setBlocked(false);
+        set({ token: null, user: null, activeWorkspaceId: null });
+      },
       clearExpiredSession: () => {
         const { token } = get();
         if (token && isJwtExpired(token)) {

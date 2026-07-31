@@ -5,6 +5,7 @@ import {
   Col,
   DatePicker,
   Form,
+  Grid,
   Input,
   InputNumber,
   Modal,
@@ -47,6 +48,9 @@ import { useAuthStore } from '../store/authStore';
 import { PageHeader } from '../components/PageHeader';
 import { AppEmpty } from '../components/AppEmpty';
 import { MoneyInput } from '../components/MoneyInput';
+import { MobileCardList } from '../components/MobileCardList';
+
+const { useBreakpoint } = Grid;
 import {
   BILL_SORT_FIELDS,
   compareBool,
@@ -149,6 +153,15 @@ interface BillFormValues {
   notes?: string;
 }
 
+const STATUS_FILTER_OPTIONS = [
+  { label: 'Em aberto', value: 'open' },
+  { label: 'Vencidas', value: 'overdue' },
+  { label: 'Vencem hoje', value: 'due_today' },
+  { label: 'Em breve', value: 'soon' },
+  { label: 'Pagas', value: 'paid' },
+  { label: 'Todas', value: 'all' },
+];
+
 interface PayFormValues {
   paidAt: Dayjs;
   paymentSource: 'CASH' | 'CREDIT_CARD';
@@ -159,6 +172,8 @@ interface PayFormValues {
 
 export function ContasPage() {
   const { message } = App.useApp();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
   const role = useAuthStore((s) => s.user?.role);
   const isMaster = role === 'MASTER';
   const [searchParams, setSearchParams] = useSearchParams();
@@ -429,6 +444,21 @@ export function ContasPage() {
     [today],
   );
 
+  const billStatusTag = useCallback(
+    (r: WorkspaceBill) => {
+      if (r.isPaid) return <Tag color="success">Paga</Tag>;
+      const s = openBillStatus(r, today);
+      if (s === 'overdue') return <Tag color="red">Vencida</Tag>;
+      if (s === 'due_today') return <Tag color="orange">Vence hoje</Tag>;
+      if (s === 'soon') {
+        const days = calendarDaysUntil(today, r.dueDate.slice(0, 10));
+        return <Tag color="gold">Em breve · {days}d</Tag>;
+      }
+      return <Tag>Em aberto</Tag>;
+    },
+    [today],
+  );
+
   const columns: ColumnsType<WorkspaceBill> = useMemo(() => {
     const base: ColumnsType<WorkspaceBill> = [
       {
@@ -476,17 +506,7 @@ export function ContasPage() {
         width: 140,
         sorter: (a, b) => billStatusRank(a) - billStatusRank(b),
         sortOrder: sortOrderForColumn(sort, 'isPaid'),
-        render: (_, r) => {
-          if (r.isPaid) return <Tag color="success">Paga</Tag>;
-          const s = openBillStatus(r, today);
-          if (s === 'overdue') return <Tag color="red">Vencida</Tag>;
-          if (s === 'due_today') return <Tag color="orange">Vence hoje</Tag>;
-          if (s === 'soon') {
-            const days = calendarDaysUntil(today, r.dueDate.slice(0, 10));
-            return <Tag color="gold">Em breve · {days}d</Tag>;
-          }
-          return <Tag>Em aberto</Tag>;
-        },
+        render: (_, r) => billStatusTag(r),
       },
       {
         title: 'Pagamento',
@@ -585,9 +605,123 @@ export function ContasPage() {
     }
 
     return base;
-  }, [isMaster, today, message, load, sort, billStatusRank]);
+  }, [isMaster, today, message, load, sort, billStatusRank, billStatusTag]);
 
   const filtersActive = statusFilter !== 'open';
+
+  const emptyList = (
+    <AppEmpty
+      filtered={filtersActive && rows.length > 0}
+      description={
+        filtersActive && rows.length > 0
+          ? 'Nenhuma conta neste filtro.'
+          : 'Nenhuma conta cadastrada.'
+      }
+      actionLabel={isMaster ? 'Nova conta' : undefined}
+      onAction={isMaster ? openCreate : undefined}
+      onClearFilters={() => setFilter('open')}
+    />
+  );
+
+  const renderBillCard = (r: WorkspaceBill) => (
+    <Card size="small" styles={{ body: { padding: 14 } }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          gap: 12,
+          alignItems: 'flex-start',
+        }}
+      >
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <Typography.Text strong style={{ display: 'block' }}>
+            {r.title}
+          </Typography.Text>
+          <Space size={4} wrap style={{ marginTop: 6 }}>
+            {billStatusTag(r)}
+            {r.isRecurring ? (
+              <Tag color="blue" style={{ marginInlineEnd: 0 }}>
+                Recorrente
+                {r.recurrenceEndDate
+                  ? ` até ${dayjs(r.recurrenceEndDate).format('DD/MM/YY')}`
+                  : ''}
+              </Tag>
+            ) : null}
+          </Space>
+        </div>
+        <Typography.Text
+          strong
+          style={{ fontSize: 16, whiteSpace: 'nowrap', flexShrink: 0 }}
+        >
+          {formatBRL(r.amount)}
+        </Typography.Text>
+      </div>
+
+      <div
+        style={{
+          marginTop: 10,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 2,
+        }}
+      >
+        <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+          Vencimento {dayjs(r.dueDate).format('DD/MM/YYYY')}
+        </Typography.Text>
+        {r.isPaid ? (
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            Pago em {r.paidAt ? dayjs(r.paidAt).format('DD/MM/YYYY') : '—'}
+            {r.paidPaymentSource === 'CASH' ||
+            r.paidPaymentSource === 'CREDIT_CARD'
+              ? ` · ${BILL_PAYMENT_SOURCE_LABELS[r.paidPaymentSource]}`
+              : r.paidPaymentSource
+                ? ` · ${r.paidPaymentSource}`
+                : ''}
+          </Typography.Text>
+        ) : null}
+      </div>
+
+      {!r.isPaid ? (
+        <Space wrap size="small" style={{ marginTop: 12 }}>
+          <Button
+            type="primary"
+            size="small"
+            icon={<DollarOutlined />}
+            onClick={() => openPay(r)}
+          >
+            Pagar
+          </Button>
+          {isMaster ? (
+            <>
+              <Button
+                size="small"
+                icon={<EditOutlined />}
+                onClick={() => openEdit(r)}
+              >
+                Editar
+              </Button>
+              <Popconfirm
+                title="Excluir esta conta?"
+                onConfirm={() =>
+                  detachPromise(
+                    (async () => {
+                      await deleteWorkspaceBill(r.id);
+                      message.success('Removida');
+                      await load();
+                    })(),
+                  )
+                }
+              >
+                <Button size="small" danger icon={<DeleteOutlined />}>
+                  Excluir
+                </Button>
+              </Popconfirm>
+            </>
+          ) : null}
+        </Space>
+      ) : null}
+    </Card>
+  );
 
   return (
     <div>
@@ -658,56 +792,58 @@ export function ContasPage() {
                 </Card>
               </Col>
             </Row>
-            <Segmented
-              value={statusFilter}
-              onChange={(v) => setFilter(v as StatusFilter)}
-              options={[
-                { label: 'Em aberto', value: 'open' },
-                { label: 'Vencidas', value: 'overdue' },
-                { label: 'Hoje', value: 'due_today' },
-                { label: 'Em breve', value: 'soon' },
-                { label: 'Pagas', value: 'paid' },
-                { label: 'Todas', value: 'all' },
-              ]}
-            />
+            {isMobile ? (
+              <Select
+                value={statusFilter}
+                onChange={(v) => setFilter(v as StatusFilter)}
+                style={{ width: '100%' }}
+                options={STATUS_FILTER_OPTIONS}
+              />
+            ) : (
+              <Segmented
+                value={statusFilter}
+                onChange={(v) => setFilter(v as StatusFilter)}
+                options={STATUS_FILTER_OPTIONS}
+              />
+            )}
           </Space>
         }
       />
 
-      <Card>
-        <Table
-          rowKey="id"
+      {isMobile ? (
+        <MobileCardList
+          items={filteredRows}
           loading={loading}
-          dataSource={filteredRows}
-          columns={columns}
-          size="middle"
-          scroll={{ x: 'max-content' }}
-          pagination={{
-            pageSize: 20,
-            showSizeChanger: true,
-            showTotal: (t) => `${t} conta(s)`,
-          }}
-          onChange={onTableSortChange<WorkspaceBill>(setSort)}
-          rowClassName={(r) =>
-            r.id === highlightId ? 'finance-row-highlight' : ''
-          }
-          locale={{
-            emptyText: (
-              <AppEmpty
-                filtered={filtersActive && rows.length > 0}
-                description={
-                  filtersActive && rows.length > 0
-                    ? 'Nenhuma conta neste filtro.'
-                    : 'Nenhuma conta cadastrada.'
-                }
-                actionLabel={isMaster ? 'Nova conta' : undefined}
-                onAction={isMaster ? openCreate : undefined}
-                onClearFilters={() => setFilter('open')}
-              />
-            ),
-          }}
+          pageSize={20}
+          highlightedKey={highlightId}
+          rowKey={(r) => r.id}
+          empty={emptyList}
+          renderItem={renderBillCard}
         />
-      </Card>
+      ) : (
+        <Card>
+          <Table
+            rowKey="id"
+            loading={loading}
+            dataSource={filteredRows}
+            columns={columns}
+            size="middle"
+            scroll={{ x: 'max-content' }}
+            pagination={{
+              pageSize: 20,
+              showSizeChanger: true,
+              showTotal: (t) => `${t} conta(s)`,
+            }}
+            onChange={onTableSortChange<WorkspaceBill>(setSort)}
+            rowClassName={(r) =>
+              r.id === highlightId ? 'finance-row-highlight' : ''
+            }
+            locale={{
+              emptyText: emptyList,
+            }}
+          />
+        </Card>
+      )}
 
       <Modal
         open={editOpen}

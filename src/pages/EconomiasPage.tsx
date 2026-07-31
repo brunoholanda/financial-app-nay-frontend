@@ -8,6 +8,7 @@ import {
   Space,
   Table,
   Tag,
+  Typography,
   Popconfirm,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -32,6 +33,8 @@ import { useAuthStore } from '../store/authStore';
 import { PageHeader } from '../components/PageHeader';
 import { AppEmpty } from '../components/AppEmpty';
 import { MoneyInput } from '../components/MoneyInput';
+import { MobileCardList } from '../components/MobileCardList';
+import { useIsMobile } from '../hooks/useIsMobile';
 import {
   SAVINGS_SORT_FIELDS,
   compareDate,
@@ -58,6 +61,7 @@ interface SavingFormValues {
 
 export function EconomiasPage() {
   const { message } = App.useApp();
+  const isMobile = useIsMobile();
   const role = useAuthStore((s) => s.user?.role);
   const isMaster = role === 'MASTER';
 
@@ -222,6 +226,14 @@ export function EconomiasPage() {
     });
   }
 
+  const emptyList = (
+    <AppEmpty
+      description="Nenhuma economia registrada."
+      actionLabel={isMaster ? 'Nova economia' : undefined}
+      onAction={isMaster ? openCreate : undefined}
+    />
+  );
+
   return (
     <div>
       <PageHeader
@@ -239,31 +251,104 @@ export function EconomiasPage() {
           ) : undefined
         }
       />
-      <Card>
-        <Table
-          rowKey="id"
+      {isMobile ? (
+        <MobileCardList
+          items={rows}
           loading={loading}
-          dataSource={rows}
-          columns={columns}
-          size="middle"
-          scroll={{ x: 'max-content' }}
-          pagination={{
-            pageSize: 20,
-            showSizeChanger: true,
-            showTotal: (t) => `${t} item(s)`,
-          }}
-          onChange={onTableSortChange<SavingsEntry>(setSort)}
-          locale={{
-            emptyText: (
-              <AppEmpty
-                description="Nenhuma economia registrada."
-                actionLabel={isMaster ? 'Nova economia' : undefined}
-                onAction={isMaster ? openCreate : undefined}
-              />
-            ),
-          }}
+          pageSize={20}
+          rowKey={(r) => r.id}
+          empty={emptyList}
+          renderItem={(r) => (
+            <Card size="small" styles={{ body: { padding: 14 } }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  alignItems: 'flex-start',
+                }}
+              >
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <Typography.Text strong style={{ display: 'block' }}>
+                    {r.title}
+                  </Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {dayjs(r.date).isValid()
+                      ? dayjs(r.date).format('DD/MM/YYYY')
+                      : r.date}
+                  </Typography.Text>
+                </div>
+                <Tag color="green" style={{ marginInlineEnd: 0, flexShrink: 0 }}>
+                  {formatBRL(r.savedAmount)}
+                </Tag>
+              </div>
+
+              <Typography.Text
+                type="secondary"
+                style={{ fontSize: 13, display: 'block', marginTop: 10 }}
+              >
+                Referência {formatBRL(r.referenceAmount)} · pago{' '}
+                {formatBRL(r.paidAmount)}
+              </Typography.Text>
+              {r.description ? (
+                <Typography.Paragraph
+                  type="secondary"
+                  style={{ fontSize: 12, margin: '6px 0 0' }}
+                  ellipsis={{ rows: 2 }}
+                >
+                  {r.description}
+                </Typography.Paragraph>
+              ) : null}
+
+              {isMaster ? (
+                <Space size="small" style={{ marginTop: 12 }}>
+                  <Button
+                    size="small"
+                    icon={<EditOutlined />}
+                    onClick={() => openEdit(r)}
+                  >
+                    Editar
+                  </Button>
+                  <Popconfirm
+                    title="Excluir este registro de economia?"
+                    onConfirm={() =>
+                      detachPromise(
+                        (async () => {
+                          await deleteSavingsEntry(r.id);
+                          message.success('Removido');
+                          await load();
+                        })(),
+                      )
+                    }
+                  >
+                    <Button size="small" danger icon={<DeleteOutlined />}>
+                      Excluir
+                    </Button>
+                  </Popconfirm>
+                </Space>
+              ) : null}
+            </Card>
+          )}
         />
-      </Card>
+      ) : (
+        <Card>
+          <Table
+            rowKey="id"
+            loading={loading}
+            dataSource={rows}
+            columns={columns}
+            size="middle"
+            scroll={{ x: 'max-content' }}
+            pagination={{
+              pageSize: 20,
+              showSizeChanger: true,
+              showTotal: (t) => `${t} item(s)`,
+            }}
+            onChange={onTableSortChange<SavingsEntry>(setSort)}
+            locale={{ emptyText: emptyList }}
+          />
+        </Card>
+      )}
       <Modal
         open={modalOpen}
         title={editingId ? 'Editar economia' : 'Nova economia'}

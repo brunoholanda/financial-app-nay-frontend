@@ -16,11 +16,16 @@ import {
   Space,
   Statistic,
   Table,
+  Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { Pie, Column } from '@ant-design/charts';
 import type { PieConfig } from '@ant-design/charts';
-import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import {
+  FilterOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+} from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useAuthStore } from '../store/authStore';
 import type {
@@ -47,6 +52,9 @@ import { detachPromise } from '../utils/detachPromise';
 import { PageHeader } from '../components/PageHeader';
 import { AppEmpty } from '../components/AppEmpty';
 import { MoneyInput } from '../components/MoneyInput';
+import { MobileCardList } from '../components/MobileCardList';
+import { FilterBar } from '../components/FilterBar';
+import { useIsMobile } from '../hooks/useIsMobile';
 import {
   INVESTMENT_SORT_FIELDS,
   compareDate,
@@ -79,6 +87,7 @@ const INV_PALETTE = [
 function donutConfig(
   data: { nome: string; valor: number }[],
   colors?: string[],
+  height = 280,
 ): PieConfig {
   return {
     data,
@@ -86,7 +95,7 @@ function donutConfig(
     colorField: 'nome',
     innerRadius: 0.64,
     radius: 0.92,
-    height: 280,
+    height,
     color: colors?.length
       ? (_: { nome: string; valor: number }, index: number) =>
           colors[index % colors.length]
@@ -107,6 +116,7 @@ function donutConfig(
 
 export function InvestmentsPage() {
   const master = useAuthStore((s) => s.user?.role === 'MASTER');
+  const isMobile = useIsMobile();
   const [summary, setSummary] = useState<InvestmentAnalyticsSummary | null>(
     null,
   );
@@ -318,6 +328,63 @@ export function InvestmentsPage() {
 
   const clearFilters = () => setFilters({});
 
+  const emptyList = (
+    <AppEmpty
+      filtered={filtersActive}
+      description={
+        filtersActive
+          ? 'Nenhum investimento com os filtros atuais.'
+          : 'Nenhum investimento registrado neste espaço.'
+      }
+      onClearFilters={filtersActive ? clearFilters : undefined}
+      actionLabel={!filtersActive && master ? 'Novo investimento' : undefined}
+      onAction={
+        !filtersActive && master ? () => setModalOpen(true) : undefined
+      }
+    />
+  );
+
+  const filterControls = (
+    <FilterBar>
+      <Select
+        allowClear
+        placeholder="Conta"
+        style={{ minWidth: 200 }}
+        value={filters.workspaceAccountId}
+        options={accounts.map((a) => ({
+          value: a.id,
+          label: a.name,
+        }))}
+        onChange={(v) =>
+          setFilters((f) => ({ ...f, workspaceAccountId: v ?? undefined }))
+        }
+      />
+      <Select
+        allowClear
+        placeholder="Tipo de instrumento"
+        style={{ minWidth: 260 }}
+        showSearch
+        optionFilterProp="label"
+        value={filters.type}
+        options={INVESTMENT_INSTRUMENT_OPTIONS}
+        onChange={(v) => setFilters((f) => ({ ...f, type: v ?? undefined }))}
+      />
+      <Select
+        allowClear
+        placeholder="Liquidez"
+        style={{ width: 200 }}
+        value={filters.liquidity}
+        options={INVESTMENT_LIQUIDITY_OPTIONS}
+        onChange={(v) => setFilters((f) => ({ ...f, liquidity: v ?? undefined }))}
+      />
+      {filtersActive && <Button onClick={clearFilters}>Limpar filtros</Button>}
+      <Space size={6}>
+        <Badge count={rows.length} showZero color="#1677ff" />
+        <Typography.Text type="secondary">posições</Typography.Text>
+      </Space>
+    </FilterBar>
+  );
+
   return (
     <div style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}>
       <PageHeader
@@ -342,12 +409,12 @@ export function InvestmentsPage() {
       />
 
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-        <Col xs={24} sm={8}>
+        <Col xs={12} sm={8}>
           <Card size="small">
             <Statistic title="Total investido" value={brl(invested)} />
           </Card>
         </Col>
-        <Col xs={24} sm={8}>
+        <Col xs={12} sm={8}>
           <Card size="small">
             <Statistic title="Valor atual" value={brl(current)} />
           </Card>
@@ -362,96 +429,129 @@ export function InvestmentsPage() {
               }}
             />
             {summary?.profitLossPercent != null && (
-              <div style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                 {summary.profitLossPercent >= 0 ? '+' : ''}
                 {summary.profitLossPercent.toFixed(2)} % sobre o investido
-              </div>
+              </Typography.Text>
             )}
           </Card>
         </Col>
       </Row>
 
-      <Card size="small" style={{ marginBottom: 16 }}>
-        <Space wrap align="center">
-          <Select
-            allowClear
-            placeholder="Conta"
-            style={{ minWidth: 200 }}
-            value={filters.workspaceAccountId}
-            options={accounts.map((a) => ({
-              value: a.id,
-              label: a.name,
-            }))}
-            onChange={(v) =>
-              setFilters((f) => ({ ...f, workspaceAccountId: v ?? undefined }))
-            }
-          />
-          <Select
-            allowClear
-            placeholder="Tipo de instrumento"
-            style={{ minWidth: 260 }}
-            showSearch
-            optionFilterProp="label"
-            value={filters.type}
-            options={INVESTMENT_INSTRUMENT_OPTIONS}
-            onChange={(v) =>
-              setFilters((f) => ({ ...f, type: v ?? undefined }))
-            }
-          />
-          <Select
-            allowClear
-            placeholder="Liquidez"
-            style={{ width: 200 }}
-            value={filters.liquidity}
-            options={INVESTMENT_LIQUIDITY_OPTIONS}
-            onChange={(v) =>
-              setFilters((f) => ({ ...f, liquidity: v ?? undefined }))
-            }
-          />
-          {filtersActive && (
-            <Button onClick={clearFilters}>Limpar filtros</Button>
-          )}
-          <Badge count={rows.length} showZero color="#1677ff" />
-          <span style={{ color: 'rgba(0,0,0,0.45)' }}>posições</span>
-        </Space>
-      </Card>
+      {isMobile ? (
+        <Collapse
+          style={{ marginBottom: 16 }}
+          items={[
+            {
+              key: 'filters',
+              label: (
+                <Space size={6}>
+                  <FilterOutlined />
+                  Filtros
+                  {filtersActive ? <Badge dot /> : null}
+                </Space>
+              ),
+              children: filterControls,
+            },
+          ]}
+        />
+      ) : (
+        <Card size="small" style={{ marginBottom: 16 }}>
+          {filterControls}
+        </Card>
+      )}
 
-      <Table<Investment>
-        rowKey="id"
-        loading={loading}
-        dataSource={rows}
-        columns={columns}
-        size="middle"
-        pagination={{
-          pageSize: 20,
-          showSizeChanger: true,
-          showTotal: (t) => `${t} item(s)`,
-        }}
-        scroll={{ x: 'max-content' }}
-        onChange={onTableSortChange<Investment>(setSort)}
-        style={{ marginBottom: 16 }}
-        locale={{
-          emptyText: (
-            <AppEmpty
-              filtered={filtersActive}
-              description={
-                filtersActive
-                  ? 'Nenhum investimento com os filtros atuais.'
-                  : 'Nenhum investimento registrado neste espaço.'
-              }
-              onClearFilters={filtersActive ? clearFilters : undefined}
-              actionLabel={
-                !filtersActive && master ? 'Novo investimento' : undefined
-              }
-              onAction={
-                !filtersActive && master
-                  ? () => setModalOpen(true)
-                  : undefined
-              }
-            />
-          ),
-        }}
-      />
+      {isMobile ? (
+        <div style={{ marginBottom: 16 }}>
+          <MobileCardList
+            items={rows}
+            loading={loading}
+            pageSize={20}
+            rowKey={(r) => r.id}
+            empty={emptyList}
+            renderItem={(r) => {
+              const p = profitPct(
+                Number.parseFloat(r.investedAmount),
+                Number.parseFloat(r.currentAmount),
+              );
+              return (
+                <Card size="small" styles={{ body: { padding: 14 } }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: 12,
+                      alignItems: 'flex-start',
+                    }}
+                  >
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <Link to={`/investments/${r.id}`}>
+                        <Typography.Text strong>{r.name}</Typography.Text>
+                      </Link>
+                      <Typography.Text
+                        type="secondary"
+                        style={{ fontSize: 12, display: 'block' }}
+                      >
+                        {instrumentLabel(r.instrumentType)}
+                      </Typography.Text>
+                    </div>
+                    <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                      <Typography.Text strong style={{ display: 'block' }}>
+                        {brl(r.currentAmount)}
+                      </Typography.Text>
+                      {p != null ? (
+                        <Typography.Text
+                          style={{
+                            fontSize: 12,
+                            color: p >= 0 ? '#1a936f' : '#c73e1d',
+                          }}
+                        >
+                          {p >= 0 ? '+' : ''}
+                          {p.toFixed(2)} %
+                        </Typography.Text>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <Typography.Text
+                    type="secondary"
+                    style={{ fontSize: 12, display: 'block', marginTop: 8 }}
+                  >
+                    Investido {brl(r.investedAmount)} ·{' '}
+                    {liquidityLabel(r.liquidityType)}
+                  </Typography.Text>
+                  <Typography.Text
+                    type="secondary"
+                    style={{ fontSize: 12, display: 'block' }}
+                  >
+                    {r.workspaceAccount?.name ?? 'Sem conta'}
+                    {r.endDate
+                      ? ` · vence ${dayjs(r.endDate).format('DD/MM/YYYY')}`
+                      : ''}
+                  </Typography.Text>
+                </Card>
+              );
+            }}
+          />
+        </div>
+      ) : (
+        <Table<Investment>
+          rowKey="id"
+          loading={loading}
+          dataSource={rows}
+          columns={columns}
+          size="middle"
+          pagination={{
+            pageSize: 20,
+            showSizeChanger: true,
+            showTotal: (t) => `${t} item(s)`,
+          }}
+          scroll={{ x: 'max-content' }}
+          onChange={onTableSortChange<Investment>(setSort)}
+          style={{ marginBottom: 16 }}
+          locale={{ emptyText: emptyList }}
+        />
+      )}
 
       <Collapse
         items={[
@@ -463,7 +563,13 @@ export function InvestmentsPage() {
                 <Col xs={24} lg={8}>
                   <Card title="Por conta" size="small">
                     {pieAccounts.length ? (
-                      <Pie {...donutConfig(pieAccounts, INV_PALETTE)} />
+                      <Pie
+                        {...donutConfig(
+                          pieAccounts,
+                          INV_PALETTE,
+                          isMobile ? 230 : 280,
+                        )}
+                      />
                     ) : (
                       <AppEmpty description="Sem dados para o gráfico." />
                     )}
@@ -472,7 +578,13 @@ export function InvestmentsPage() {
                 <Col xs={24} lg={8}>
                   <Card title="Por categoria" size="small">
                     {pieCategories.length ? (
-                      <Pie {...donutConfig(pieCategories, INV_PALETTE)} />
+                      <Pie
+                        {...donutConfig(
+                          pieCategories,
+                          INV_PALETTE,
+                          isMobile ? 230 : 280,
+                        )}
+                      />
                     ) : (
                       <AppEmpty description="Sem dados para o gráfico." />
                     )}
@@ -481,12 +593,22 @@ export function InvestmentsPage() {
                 <Col xs={24} lg={8}>
                   <Card title="Por tipo de instrumento" size="small">
                     {columnByType.length ? (
-                      <Column
-                        height={280}
-                        data={columnByType}
-                        xField="tipo"
-                        yField="valor"
-                      />
+                      <div style={{ overflowX: 'auto' }}>
+                        <div
+                          style={{
+                            minWidth: isMobile
+                              ? Math.max(300, columnByType.length * 64)
+                              : undefined,
+                          }}
+                        >
+                          <Column
+                            height={isMobile ? 240 : 280}
+                            data={columnByType}
+                            xField="tipo"
+                            yField="valor"
+                          />
+                        </div>
+                      </div>
                     ) : (
                       <AppEmpty description="Sem dados para o gráfico." />
                     )}

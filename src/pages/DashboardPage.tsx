@@ -23,6 +23,7 @@ import type { PieConfig } from '@ant-design/charts';
 import { usePeriodStore } from '../store/periodStore';
 import { MonthSelector } from '../components/MonthSelector';
 import { PageHeader } from '../components/PageHeader';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 function formatBRL(n: string | number) {
   const v = typeof n === 'number' ? n : Number.parseFloat(n);
@@ -58,14 +59,18 @@ function buildCategorySlices(data: DashboardSummary | null, type: LedgerType) {
     .sort((a, b) => b.valor - a.valor);
 }
 
-function donutConfig(data: DonutDatum[], colors: string[]): PieConfig {
+function donutConfig(
+  data: DonutDatum[],
+  colors: string[],
+  height = 300,
+): PieConfig {
   return {
     data,
     angleField: 'valor',
     colorField: 'nome',
     innerRadius: 0.64,
     radius: 0.92,
-    height: 300,
+    height,
     color: colors.length
       ? (_: DonutDatum, index: number) => colors[index % colors.length]
       : undefined,
@@ -102,6 +107,7 @@ function ChartEmpty({
 
 export function DashboardPage() {
   const theme = useTheme();
+  const isMobile = useIsMobile();
   const yearMonth = usePeriodStore((s) => s.yearMonth);
   const [y, m] = useMemo(() => {
     const p = yearMonth.split('-').map(Number);
@@ -182,42 +188,46 @@ export function DashboardPage() {
     return slices;
   }, [data]);
 
+  const donutHeight = isMobile ? 240 : 300;
+
   const incomePieConfig = useMemo(
     () =>
       donutIncomeByCat.length
-        ? donutConfig(donutIncomeByCat, DONUT_PALETTE_INCOME)
+        ? donutConfig(donutIncomeByCat, DONUT_PALETTE_INCOME, donutHeight)
         : null,
-    [donutIncomeByCat],
+    [donutIncomeByCat, donutHeight],
   );
 
   const expensePieConfig = useMemo(
     () =>
       donutExpenseByCat.length
-        ? donutConfig(donutExpenseByCat, DONUT_PALETTE_EXPENSE)
+        ? donutConfig(donutExpenseByCat, DONUT_PALETTE_EXPENSE, donutHeight)
         : null,
-    [donutExpenseByCat],
+    [donutExpenseByCat, donutHeight],
   );
 
   const incomeOriginPieConfig = useMemo(
     () =>
       donutIncomeOrigin.length
-        ? donutConfig(donutIncomeOrigin, [
-            theme.colors.income,
-            DONUT_PALETTE_INCOME[1],
-          ])
+        ? donutConfig(
+            donutIncomeOrigin,
+            [theme.colors.income, DONUT_PALETTE_INCOME[1]],
+            donutHeight,
+          )
         : null,
-    [donutIncomeOrigin, theme.colors.income],
+    [donutIncomeOrigin, theme.colors.income, donutHeight],
   );
 
   const expenseOriginPieConfig = useMemo(
     () =>
       donutExpenseOrigin.length
-        ? donutConfig(donutExpenseOrigin, [
-            theme.colors.expense,
-            DONUT_PALETTE_EXPENSE[1],
-          ])
+        ? donutConfig(
+            donutExpenseOrigin,
+            [theme.colors.expense, DONUT_PALETTE_EXPENSE[1]],
+            donutHeight,
+          )
         : null,
-    [donutExpenseOrigin, theme.colors.expense],
+    [donutExpenseOrigin, theme.colors.expense, donutHeight],
   );
 
   const balanceNum = Number.parseFloat(data?.balance ?? '0');
@@ -232,7 +242,7 @@ export function DashboardPage() {
 
       <Spin spinning={loading}>
         <Row gutter={[16, 16]}>
-          <Col xs={24} md={8}>
+          <Col xs={12} md={8}>
             <Card>
               <Statistic
                 title="Receitas (único + recorrente)"
@@ -241,7 +251,7 @@ export function DashboardPage() {
               />
             </Card>
           </Col>
-          <Col xs={24} md={8}>
+          <Col xs={12} md={8}>
             <Card>
               <Statistic
                 title="Despesas (único + recorrente)"
@@ -303,7 +313,7 @@ export function DashboardPage() {
                 />
               ) : (
                 <Column
-                  height={280}
+                  height={isMobile ? 220 : 280}
                   data={savingsBarData}
                   xField="mes"
                   yField="economia"
@@ -418,18 +428,30 @@ export function DashboardPage() {
                   linkLabel="Ir para Lançamentos"
                 />
               ) : (
-                <Column
-                  height={340}
-                  data={columnData}
-                  xField="categoria"
-                  yField="valor"
-                  seriesField="tipo"
-                  isGroup={true}
-                  colorField="tipo"
-                  color={({ tipo }: { tipo: string }) =>
-                    tipo === 'Receita' ? theme.colors.income : theme.colors.expense
-                  }
-                />
+                <div style={{ overflowX: 'auto' }}>
+                  <div
+                    style={{
+                      minWidth: isMobile
+                        ? Math.max(320, columnData.length * 56)
+                        : undefined,
+                    }}
+                  >
+                    <Column
+                      height={isMobile ? 260 : 340}
+                      data={columnData}
+                      xField="categoria"
+                      yField="valor"
+                      seriesField="tipo"
+                      isGroup={true}
+                      colorField="tipo"
+                      color={({ tipo }: { tipo: string }) =>
+                        tipo === 'Receita'
+                          ? theme.colors.income
+                          : theme.colors.expense
+                      }
+                    />
+                  </div>
+                </div>
               )}
             </Card>
           </Col>

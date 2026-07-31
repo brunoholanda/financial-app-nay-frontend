@@ -49,6 +49,8 @@ import { useAuthStore } from '../store/authStore';
 import { PageHeader } from '../components/PageHeader';
 import { AppEmpty } from '../components/AppEmpty';
 import { MoneyInput } from '../components/MoneyInput';
+import { MobileCardList } from '../components/MobileCardList';
+import { useIsMobile } from '../hooks/useIsMobile';
 import {
   INSURANCE_SORT_FIELDS,
   compareDate,
@@ -93,6 +95,13 @@ function calendarDaysUntil(fromYmd: string, endYmd: string): number {
 
 type RowStatus = 'ok' | 'soon' | 'expired';
 type StatusFilter = 'all' | 'alert' | 'ok' | 'expired';
+
+const STATUS_FILTER_OPTIONS = [
+  { label: 'Todos', value: 'all' },
+  { label: 'Com alerta', value: 'alert' },
+  { label: 'Vigentes', value: 'ok' },
+  { label: 'Vencidos', value: 'expired' },
+];
 
 function rowStatus(
   r: WorkspaceInsurance,
@@ -140,6 +149,7 @@ const typeOptions = (
 
 export function SegurosPage() {
   const { message } = App.useApp();
+  const isMobile = useIsMobile();
   const role = useAuthStore((s) => s.user?.role);
   const isMaster = role === 'MASTER';
   const [searchParams, setSearchParams] = useSearchParams();
@@ -462,6 +472,111 @@ export function SegurosPage() {
 
   const filtersActive = statusFilter !== 'all';
 
+  const emptyList = (
+    <AppEmpty
+      filtered={filtersActive && rows.length > 0}
+      description={
+        filtersActive && rows.length > 0
+          ? 'Nenhum seguro neste filtro.'
+          : 'Nenhum seguro cadastrado.'
+      }
+      onClearFilters={
+        filtersActive && rows.length > 0 ? () => setFilter('all') : undefined
+      }
+      actionLabel={isMaster ? 'Novo seguro' : undefined}
+      onAction={isMaster ? openCreate : undefined}
+    />
+  );
+
+  const statusTag = (r: WorkspaceInsurance) => {
+    const { status, daysLeft } = rowStatus(r, today);
+    if (status === 'expired') return <Tag color="red">Vencido</Tag>;
+    if (status === 'soon') {
+      return (
+        <Tag color="gold">
+          {daysLeft === 0 ? 'Vence hoje' : `${daysLeft} dia(s)`}
+        </Tag>
+      );
+    }
+    return <Tag color="green">Em dia</Tag>;
+  };
+
+  const renderInsuranceCard = (r: WorkspaceInsurance) => (
+    <Card size="small" styles={{ body: { padding: 14 } }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          gap: 12,
+          alignItems: 'flex-start',
+        }}
+      >
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <Typography.Text strong style={{ display: 'block' }}>
+            {r.title}
+          </Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {INSURANCE_TYPE_LABELS[r.insuranceType] ?? r.insuranceType}
+          </Typography.Text>
+        </div>
+        <span style={{ flexShrink: 0 }}>{statusTag(r)}</span>
+      </div>
+
+      <div style={{ marginTop: 10 }}>
+        <Typography.Text
+          type="secondary"
+          style={{ fontSize: 13, display: 'block' }}
+        >
+          {formatBRL(r.premiumTotal)} ·{' '}
+          {INSURANCE_PAYMENT_MODE_LABELS[r.paymentMode]}
+        </Typography.Text>
+        <Typography.Text
+          type="secondary"
+          style={{ fontSize: 12, display: 'block' }}
+        >
+          Vigência {dayjs(r.validityStart).format('DD/MM/YY')} —{' '}
+          {dayjs(r.validityEnd).format('DD/MM/YY')}
+        </Typography.Text>
+        {r.insurerName ? (
+          <Typography.Text
+            type="secondary"
+            style={{ fontSize: 12, display: 'block' }}
+          >
+            {r.insurerName}
+          </Typography.Text>
+        ) : null}
+      </div>
+
+      {isMaster ? (
+        <Space size="small" style={{ marginTop: 12 }}>
+          <Button
+            size="small"
+            icon={<EditOutlined />}
+            onClick={() => openEdit(r)}
+          >
+            Editar
+          </Button>
+          <Popconfirm
+            title="Excluir este seguro?"
+            onConfirm={() =>
+              detachPromise(
+                (async () => {
+                  await deleteWorkspaceInsurance(r.id);
+                  message.success('Removido');
+                  await load();
+                })(),
+              )
+            }
+          >
+            <Button size="small" danger icon={<DeleteOutlined />}>
+              Excluir
+            </Button>
+          </Popconfirm>
+        </Space>
+      ) : null}
+    </Card>
+  );
+
   return (
     <div>
       <PageHeader
@@ -524,58 +639,56 @@ export function SegurosPage() {
                 </Card>
               </Col>
             </Row>
-            <Segmented
-              value={statusFilter}
-              onChange={(v) => setFilter(v as StatusFilter)}
-              options={[
-                { label: 'Todos', value: 'all' },
-                { label: 'Com alerta', value: 'alert' },
-                { label: 'Vigentes', value: 'ok' },
-                { label: 'Vencidos', value: 'expired' },
-              ]}
-            />
+            {isMobile ? (
+              <Select
+                value={statusFilter}
+                onChange={(v) => setFilter(v as StatusFilter)}
+                style={{ width: '100%' }}
+                options={STATUS_FILTER_OPTIONS}
+              />
+            ) : (
+              <Segmented
+                value={statusFilter}
+                onChange={(v) => setFilter(v as StatusFilter)}
+                options={STATUS_FILTER_OPTIONS}
+              />
+            )}
           </Space>
         }
       />
 
-      <Card>
-        <Table
-          rowKey="id"
+      {isMobile ? (
+        <MobileCardList
+          items={filteredRows}
           loading={loading}
-          dataSource={filteredRows}
-          columns={columns}
-          size="middle"
-          scroll={{ x: 'max-content' }}
-          pagination={{
-            pageSize: 20,
-            showSizeChanger: true,
-            showTotal: (t) => `${t} item(s)`,
-          }}
-          onChange={onTableSortChange<WorkspaceInsurance>(setSort)}
-          rowClassName={(r) =>
-            r.id === highlightId ? 'finance-row-highlight' : ''
-          }
-          locale={{
-            emptyText: (
-              <AppEmpty
-                filtered={filtersActive && rows.length > 0}
-                description={
-                  filtersActive && rows.length > 0
-                    ? 'Nenhum seguro neste filtro.'
-                    : 'Nenhum seguro cadastrado.'
-                }
-                onClearFilters={
-                  filtersActive && rows.length > 0
-                    ? () => setFilter('all')
-                    : undefined
-                }
-                actionLabel={isMaster ? 'Novo seguro' : undefined}
-                onAction={isMaster ? openCreate : undefined}
-              />
-            ),
-          }}
+          pageSize={20}
+          highlightedKey={highlightId}
+          rowKey={(r) => r.id}
+          empty={emptyList}
+          renderItem={renderInsuranceCard}
         />
-      </Card>
+      ) : (
+        <Card>
+          <Table
+            rowKey="id"
+            loading={loading}
+            dataSource={filteredRows}
+            columns={columns}
+            size="middle"
+            scroll={{ x: 'max-content' }}
+            pagination={{
+              pageSize: 20,
+              showSizeChanger: true,
+              showTotal: (t) => `${t} item(s)`,
+            }}
+            onChange={onTableSortChange<WorkspaceInsurance>(setSort)}
+            rowClassName={(r) =>
+              r.id === highlightId ? 'finance-row-highlight' : ''
+            }
+            locale={{ emptyText: emptyList }}
+          />
+        </Card>
+      )}
 
       <Modal
         open={modalOpen}
@@ -647,7 +760,7 @@ export function SegurosPage() {
             label="Pagamento do prêmio"
             rules={[{ required: true }]}
           >
-            <Radio.Group optionType="button" buttonStyle="solid">
+            <Radio.Group optionType="button" buttonStyle="solid" block>
               <Radio.Button value="SINGLE">
                 {INSURANCE_PAYMENT_MODE_LABELS.SINGLE}
               </Radio.Button>
@@ -688,28 +801,46 @@ export function SegurosPage() {
             {(fields, { add, remove }) => (
               <>
                 {fields.map(({ key, name, ...rest }) => (
-                  <Row key={key} gutter={8} align="top" style={{ marginBottom: 8 }}>
-                    <Col flex="auto">
+                  <Row
+                    key={key}
+                    gutter={8}
+                    align="top"
+                    style={{ marginBottom: 8 }}
+                  >
+                    <Col xs={20} md={11}>
                       <Form.Item
                         {...rest}
                         name={[name, 'label']}
-                        style={{ marginBottom: 0 }}
+                        style={{ marginBottom: isMobile ? 8 : 0 }}
                       >
                         <Input placeholder="Cobertura (ex.: Incêndio, roubo, RC)" />
                       </Form.Item>
+                      {isMobile ? (
+                        <Form.Item
+                          {...rest}
+                          name={[name, 'details']}
+                          style={{ marginBottom: 0 }}
+                        >
+                          <Input placeholder="Detalhes / limite (opcional)" />
+                        </Form.Item>
+                      ) : null}
                     </Col>
-                    <Col flex="auto">
-                      <Form.Item
-                        {...rest}
-                        name={[name, 'details']}
-                        style={{ marginBottom: 0 }}
-                      >
-                        <Input placeholder="Detalhes / limite (opcional)" />
-                      </Form.Item>
-                    </Col>
-                    <Col>
-                      <MinusCircleOutlined
-                        style={{ marginTop: 8, color: '#999' }}
+                    {!isMobile ? (
+                      <Col md={11}>
+                        <Form.Item
+                          {...rest}
+                          name={[name, 'details']}
+                          style={{ marginBottom: 0 }}
+                        >
+                          <Input placeholder="Detalhes / limite (opcional)" />
+                        </Form.Item>
+                      </Col>
+                    ) : null}
+                    <Col xs={4} md={2}>
+                      <Button
+                        type="text"
+                        aria-label="Remover cobertura"
+                        icon={<MinusCircleOutlined />}
                         onClick={() => remove(name)}
                       />
                     </Col>

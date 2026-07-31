@@ -96,7 +96,7 @@ export function BillsAlertsBell(): ReactElement | null {
           style={{
             padding: 16,
             width: 340,
-            maxWidth: '92vw',
+            maxWidth: 'calc(100vw - 24px)',
             ...panelStyle,
           }}
         >
@@ -118,7 +118,7 @@ export function BillsAlertsBell(): ReactElement | null {
       <div
         style={{
           width: 380,
-          maxWidth: '94vw',
+          maxWidth: 'calc(100vw - 24px)',
           ...panelStyle,
         }}
       >

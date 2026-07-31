@@ -1,9 +1,11 @@
 import {
   App,
   Button,
+  Col,
   Form,
   Input,
   Modal,
+  Row,
   Select,
   Space,
   Steps,
@@ -384,8 +386,8 @@ export function OfxImportModal({ open, onClose, onSuccess }: Props) {
               />
             </div>
 
-            <Space wrap style={{ width: '100%' }} size="middle">
-              <div style={{ minWidth: 240, flex: 1 }}>
+            <Row gutter={[16, 16]}>
+              <Col xs={24} md={12}>
                 <Typography.Text strong>Categoria padrão · Receitas</Typography.Text>
                 <Space.Compact style={{ width: '100%', marginTop: 8 }}>
                   <Select
@@ -408,8 +410,8 @@ export function OfxImportModal({ open, onClose, onSuccess }: Props) {
                     Nova
                   </Button>
                 </Space.Compact>
-              </div>
-              <div style={{ minWidth: 240, flex: 1 }}>
+              </Col>
+              <Col xs={24} md={12}>
                 <Typography.Text strong>Categoria padrão · Despesas</Typography.Text>
                 <Space.Compact style={{ width: '100%', marginTop: 8 }}>
                   <Select
@@ -432,8 +434,8 @@ export function OfxImportModal({ open, onClose, onSuccess }: Props) {
                     Nova
                   </Button>
                 </Space.Compact>
-              </div>
-            </Space>
+              </Col>
+            </Row>
 
             <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
               CSV: use cabeçalhos como Data, Título/Histórico e Valor (sinal
@@ -451,7 +453,7 @@ export function OfxImportModal({ open, onClose, onSuccess }: Props) {
             columns={columns}
             dataSource={rows}
             pagination={{ pageSize: 20, showSizeChanger: true }}
-            scroll={{ x: 800, y: 420 }}
+            scroll={{ x: 800, y: 320 }}
             rowSelection={{
               selectedRowKeys: rows
                 .filter((r) => r.selected)

@@ -1,4 +1,5 @@
 import {
+  Alert,
   App,
   Button,
   Card,
@@ -11,6 +12,8 @@ import {
   Select,
   Space,
   Table,
+  Tag,
+  Tooltip,
   Typography,
   Upload,
   Popconfirm,
@@ -21,6 +24,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeftOutlined,
   BankOutlined,
+  CrownOutlined,
   DeleteOutlined,
   DownloadOutlined,
   EditOutlined,
@@ -32,6 +36,7 @@ import {
 import dayjs from 'dayjs';
 import { useAuthStore } from '../store/authStore';
 import type {
+  DocumentQuota,
   WorkspaceDocument,
   WorkspaceDocumentKind,
   WorkspaceDocumentScope,
@@ -45,13 +50,21 @@ import {
 import {
   deleteWorkspaceDocument,
   downloadWorkspaceDocumentFile,
+  fetchDocumentQuota,
   fetchWorkspaceDocuments,
   updateWorkspaceDocument,
   uploadWorkspaceDocument,
 } from '../services/financeApi';
 import { detachPromise } from '../utils/detachPromise';
+import {
+  documentQuotaFromError,
+  isDocumentLimitError,
+} from '../utils/apiError';
 import { PageHeader } from '../components/PageHeader';
+import { UpgradePremiumModal } from '../components/UpgradePremiumModal';
 import { AppEmpty } from '../components/AppEmpty';
+import { MobileCardList } from '../components/MobileCardList';
+import { useIsMobile } from '../hooks/useIsMobile';
 import {
   DOCUMENT_SORT_FIELDS,
   compareDate,
@@ -122,6 +135,7 @@ interface EditForm {
 
 export function DocumentosPage() {
   const { message } = App.useApp();
+  const isMobile = useIsMobile();
   const isMaster = useAuthStore((s) => s.user?.role === 'MASTER');
 
   const [selectedScope, setSelectedScope] =
@@ -148,6 +162,8 @@ export function DocumentosPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [editing, setEditing] = useState<WorkspaceDocument | null>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [quota, setQuota] = useState<DocumentQuota | null>(null);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [uploadForm] = Form.useForm<UploadForm>();
   const [editForm] = Form.useForm<EditForm>();
 
@@ -191,6 +207,18 @@ export function DocumentosPage() {
     detachPromise(load());
   }, [load]);
 
+  const loadQuota = useCallback(async () => {
+    try {
+      setQuota(await fetchDocumentQuota());
+    } catch {
+      /* interceptor */
+    }
+  }, []);
+
+  useEffect(() => {
+    detachPromise(loadQuota());
+  }, [loadQuota]);
+
   const clearFilters = () => {
     setFilterKind(undefined);
     setSearchInput('');
@@ -200,6 +228,11 @@ export function DocumentosPage() {
 
   const openUpload = () => {
     if (!selectedScope) return;
+    // Cota esgotada: em vez do formulário, oferece o upgrade.
+    if (quota?.limitReached) {
+      setUpgradeOpen(true);
+      return;
+    }
     setPendingFile(null);
     uploadForm.resetFields();
     uploadForm.setFieldValue('kind', 'DOCUMENTOS_DIVERSOS');
@@ -208,9 +241,7 @@ export function DocumentosPage() {
 
   const validateFile = (file: File): boolean => {
     const ext = fileExt(file.name);
-    if (
-      !(WORKSPACE_DOCUMENT_ALLOWED_EXT as readonly string[]).includes(ext)
-    ) {
+    if (!(WORKSPACE_DOCUMENT_ALLOWED_EXT as readonly string[]).includes(ext)) {
       message.error(
         `Extensão não permitida (${ext || 'sem extensão'}). Permitidos: ${extHint}`,
       );
@@ -231,16 +262,28 @@ export function DocumentosPage() {
       return;
     }
     const v = uploadForm.getFieldsValue();
-    await uploadWorkspaceDocument({
-      file: pendingFile,
-      kind: v.kind,
-      personScope: selectedScope,
-      description: v.description,
-    });
+    try {
+      await uploadWorkspaceDocument({
+        file: pendingFile,
+        kind: v.kind,
+        personScope: selectedScope,
+        description: v.description,
+      });
+    } catch (err) {
+      // Limite do plano: o convite ao upgrade substitui a mensagem de erro.
+      if (isDocumentLimitError(err)) {
+        setQuota(documentQuotaFromError(err) ?? quota);
+        setUploadOpen(false);
+        setUpgradeOpen(true);
+        return;
+      }
+      throw err;
+    }
     message.success('Documento enviado');
     setUploadOpen(false);
     setPendingFile(null);
     detachPromise(load());
+    detachPromise(loadQuota());
   };
 
   const openEdit = (r: WorkspaceDocument) => {
@@ -275,6 +318,19 @@ export function DocumentosPage() {
     );
   };
 
+  const onRemove = useCallback(
+    (id: string) =>
+      detachPromise(
+        (async () => {
+          await deleteWorkspaceDocument(id);
+          message.success('Removido');
+          await load();
+          await loadQuota();
+        })(),
+      ),
+    [load, loadQuota, message],
+  );
+
   const columns: ColumnsType<WorkspaceDocument> = useMemo(
     () => [
       {
@@ -305,8 +361,7 @@ export function DocumentosPage() {
         dataIndex: 'originalFileName',
         key: 'originalFileName',
         ellipsis: true,
-        sorter: (a, b) =>
-          compareText(a.originalFileName, b.originalFileName),
+        sorter: (a, b) => compareText(a.originalFileName, b.originalFileName),
         sortOrder: sortOrderForColumn(sort, 'originalFileName'),
       },
       {
@@ -354,15 +409,7 @@ export function DocumentosPage() {
                 <Popconfirm
                   title="Excluir este documento?"
                   description="O arquivo será removido do servidor."
-                  onConfirm={() =>
-                    detachPromise(
-                      (async () => {
-                        await deleteWorkspaceDocument(r.id);
-                        message.success('Removido');
-                        await load();
-                      })(),
-                    )
-                  }
+                  onConfirm={() => onRemove(r.id)}
                 >
                   <Button
                     type="link"
@@ -377,10 +424,75 @@ export function DocumentosPage() {
         ),
       },
     ],
-    [isMaster, load, message, sort],
+    [isMaster, onRemove, sort],
   );
 
-  const filtersActive = !!(filterKind || debouncedQ || dateRange?.[0] || dateRange?.[1]);
+  const filtersActive = !!(
+    filterKind ||
+    debouncedQ ||
+    dateRange?.[0] ||
+    dateRange?.[1]
+  );
+
+  const quotaTag = (() => {
+    if (!quota) return null;
+    if (quota.limit === null) {
+      return (
+        <Tooltip title="Plano Premium: envie quantos documentos precisar.">
+          <Tag icon={<CrownOutlined />} color="gold">
+            Documentos sem limite
+          </Tag>
+        </Tooltip>
+      );
+    }
+    const color = quota.limitReached
+      ? 'red'
+      : (quota.remaining ?? 0) <= 2
+        ? 'orange'
+        : 'blue';
+    return (
+      <Tooltip title={`Plano padrão: até ${quota.limit} documentos na conta.`}>
+        <Tag color={color}>
+          {quota.used} de {quota.limit} documentos
+        </Tag>
+      </Tooltip>
+    );
+  })();
+
+  const quotaAlert = (() => {
+    if (!quota || quota.limit === null) return null;
+    if (quota.limitReached) {
+      return {
+        type: 'warning' as const,
+        message: `Você já usou os ${quota.limit} documentos do plano padrão.`,
+        description:
+          'Para continuar enviando arquivos, mude para o Premium e tenha documentos sem limite.',
+      };
+    }
+    if ((quota.remaining ?? 0) <= 3) {
+      return {
+        type: 'info' as const,
+        message: `Restam ${quota.remaining} documento(s) no plano padrão.`,
+        description:
+          'O Premium libera o envio sem limite quando você precisar de mais espaço.',
+      };
+    }
+    return null;
+  })();
+
+  const emptyList = (
+    <AppEmpty
+      filtered={filtersActive}
+      description={
+        filtersActive
+          ? 'Nenhum documento encontrado com os filtros atuais.'
+          : 'Nenhum documento nesta área ainda.'
+      }
+      onClearFilters={filtersActive ? clearFilters : undefined}
+      actionLabel={!filtersActive && isMaster ? 'Novo documento' : undefined}
+      onAction={!filtersActive && isMaster ? openUpload : undefined}
+    />
+  );
 
   return (
     <div>
@@ -401,23 +513,23 @@ export function DocumentosPage() {
                 hoverable
                 styles={{
                   body: {
-                    minHeight: 200,
+                    minHeight: isMobile ? 140 : 200,
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
                     justifyContent: 'center',
                     textAlign: 'center',
-                    padding: 32,
+                    padding: isMobile ? 20 : 32,
                     cursor: 'pointer',
-                    background:
-                      'linear-gradient(160deg, #f0f7ff 0%, #ffffff 60%)',
-                    border: '2px solid #e6eef8',
                   },
                 }}
                 onClick={() => selectScope('PF')}
               >
-                <UserOutlined style={{ fontSize: 52, color: '#0f274d' }} />
-                <Typography.Title level={4} style={{ marginTop: 16, marginBottom: 8 }}>
+                <UserOutlined style={{ fontSize: isMobile ? 36 : 52 }} />
+                <Typography.Title
+                  level={4}
+                  style={{ marginTop: 16, marginBottom: 8 }}
+                >
                   Documentos PF
                 </Typography.Title>
                 <Typography.Text type="secondary">
@@ -430,23 +542,23 @@ export function DocumentosPage() {
                 hoverable
                 styles={{
                   body: {
-                    minHeight: 200,
+                    minHeight: isMobile ? 140 : 200,
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
                     justifyContent: 'center',
                     textAlign: 'center',
-                    padding: 32,
+                    padding: isMobile ? 20 : 32,
                     cursor: 'pointer',
-                    background:
-                      'linear-gradient(160deg, #f6fffa 0%, #ffffff 60%)',
-                    border: '2px solid #d8f0e5',
                   },
                 }}
                 onClick={() => selectScope('PJ')}
               >
-                <BankOutlined style={{ fontSize: 52, color: '#135200' }} />
-                <Typography.Title level={4} style={{ marginTop: 16, marginBottom: 8 }}>
+                <BankOutlined style={{ fontSize: isMobile ? 36 : 52 }} />
+                <Typography.Title
+                  level={4}
+                  style={{ marginTop: 16, marginBottom: 8 }}
+                >
                   Documentos PJ
                 </Typography.Title>
                 <Typography.Text type="secondary">
@@ -464,6 +576,7 @@ export function DocumentosPage() {
             description="Arquivos até 5 MB (PDF, Office, imagens, compactados…). Filtre por tipo, texto ou período para achar documentos mais rápido."
             extra={
               <Space wrap>
+                {quotaTag}
                 <Button
                   icon={<ArrowLeftOutlined />}
                   onClick={() => {
@@ -474,13 +587,39 @@ export function DocumentosPage() {
                   Escolher PF ou PJ
                 </Button>
                 {isMaster && (
-                  <Button type="primary" icon={<PlusOutlined />} onClick={openUpload}>
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={openUpload}
+                  >
                     Novo documento
                   </Button>
                 )}
               </Space>
             }
           />
+
+          {quotaAlert ? (
+            <Alert
+              type={quotaAlert.type}
+              showIcon
+              style={{ marginBottom: 16 }}
+              message={quotaAlert.message}
+              description={quotaAlert.description}
+              action={
+                isMaster ? (
+                  <Button
+                    size="small"
+                    type="primary"
+                    icon={<CrownOutlined />}
+                    onClick={() => setUpgradeOpen(true)}
+                  >
+                    Fazer upgrade
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : null}
 
           <Card size="small" style={{ marginBottom: 16 }}>
             <Row gutter={[12, 12]} align="middle">
@@ -546,41 +685,98 @@ export function DocumentosPage() {
             </Row>
           </Card>
 
-          <Card>
-            <Table
-              rowKey="id"
+          {isMobile ? (
+            <MobileCardList
+              items={rows}
               loading={loading}
-              dataSource={rows}
-              columns={columns}
-              size="middle"
-              scroll={{ x: 'max-content' }}
-              pagination={{
-                pageSize: 20,
-                showSizeChanger: true,
-                showTotal: (t) => `${t} item(s)`,
-              }}
-              onChange={onTableSortChange<WorkspaceDocument>(setSort)}
-              locale={{
-                emptyText: (
-                  <AppEmpty
-                    filtered={filtersActive}
-                    description={
-                      filtersActive
-                        ? 'Nenhum documento encontrado com os filtros atuais.'
-                        : 'Nenhum documento nesta área ainda.'
-                    }
-                    onClearFilters={filtersActive ? clearFilters : undefined}
-                    actionLabel={
-                      !filtersActive && isMaster ? 'Novo documento' : undefined
-                    }
-                    onAction={
-                      !filtersActive && isMaster ? openUpload : undefined
-                    }
-                  />
-                ),
-              }}
+              pageSize={20}
+              rowKey={(r) => r.id}
+              empty={emptyList}
+              renderItem={(r) => (
+                <Card size="small" styles={{ body: { padding: 14 } }}>
+                  <Typography.Text strong style={{ display: 'block' }}>
+                    {WORKSPACE_DOCUMENT_KIND_LABELS[r.kind] ?? r.kind}
+                  </Typography.Text>
+                  <Typography.Text
+                    style={{
+                      display: 'block',
+                      fontSize: 13,
+                      marginTop: 4,
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
+                    {r.originalFileName}
+                  </Typography.Text>
+                  {r.description ? (
+                    <Typography.Paragraph
+                      type="secondary"
+                      style={{ fontSize: 12, margin: '4px 0 0' }}
+                      ellipsis={{ rows: 2 }}
+                    >
+                      {r.description}
+                    </Typography.Paragraph>
+                  ) : null}
+                  <Typography.Text
+                    type="secondary"
+                    style={{ fontSize: 12, display: 'block', marginTop: 6 }}
+                  >
+                    {formatBytes(r.sizeBytes)} ·{' '}
+                    {dayjs(r.createdAt).isValid()
+                      ? dayjs(r.createdAt).format('DD/MM/YYYY HH:mm')
+                      : r.createdAt}
+                  </Typography.Text>
+
+                  <Space wrap size="small" style={{ marginTop: 12 }}>
+                    <Button
+                      size="small"
+                      icon={<DownloadOutlined />}
+                      onClick={() => onDownload(r)}
+                    >
+                      Baixar
+                    </Button>
+                    {isMaster && (
+                      <>
+                        <Button
+                          size="small"
+                          icon={<EditOutlined />}
+                          onClick={() => openEdit(r)}
+                        >
+                          Editar
+                        </Button>
+                        <Popconfirm
+                          title="Excluir este documento?"
+                          description="O arquivo será removido do servidor."
+                          onConfirm={() => onRemove(r.id)}
+                        >
+                          <Button size="small" danger icon={<DeleteOutlined />}>
+                            Excluir
+                          </Button>
+                        </Popconfirm>
+                      </>
+                    )}
+                  </Space>
+                </Card>
+              )}
             />
-          </Card>
+          ) : (
+            <Card>
+              <Table
+                rowKey="id"
+                loading={loading}
+                dataSource={rows}
+                columns={columns}
+                size="middle"
+                scroll={{ x: 'max-content' }}
+                pagination={{
+                  pageSize: 20,
+                  showSizeChanger: true,
+                  showTotal: (t) => `${t} item(s)`,
+                }}
+                onChange={onTableSortChange<WorkspaceDocument>(setSort)}
+                locale={{ emptyText: emptyList }}
+              />
+            </Card>
+          )}
         </>
       )}
 
@@ -606,10 +802,17 @@ export function DocumentosPage() {
             label="Tipo de documento"
             rules={[{ required: true }]}
           >
-            <Select options={KIND_OPTIONS} showSearch optionFilterProp="label" />
+            <Select
+              options={KIND_OPTIONS}
+              showSearch
+              optionFilterProp="label"
+            />
           </Form.Item>
           <Form.Item name="description" label="Descrição / observação">
-            <Input.TextArea rows={3} placeholder="Opcional — ex.: referência do contrato" />
+            <Input.TextArea
+              rows={3}
+              placeholder="Opcional — ex.: referência do contrato"
+            />
           </Form.Item>
           <Form.Item label="Arquivo" required>
             <Upload
@@ -658,8 +861,16 @@ export function DocumentosPage() {
         width={480}
       >
         <Form form={editForm} layout="vertical" style={{ marginTop: 8 }}>
-          <Form.Item name="kind" label="Tipo de documento" rules={[{ required: true }]}>
-            <Select options={KIND_OPTIONS} showSearch optionFilterProp="label" />
+          <Form.Item
+            name="kind"
+            label="Tipo de documento"
+            rules={[{ required: true }]}
+          >
+            <Select
+              options={KIND_OPTIONS}
+              showSearch
+              optionFilterProp="label"
+            />
           </Form.Item>
           <Form.Item
             name="personScope"
@@ -676,6 +887,13 @@ export function DocumentosPage() {
           </Typography.Text>
         </Form>
       </Modal>
+
+      <UpgradePremiumModal
+        open={upgradeOpen}
+        quota={quota}
+        onClose={() => setUpgradeOpen(false)}
+        onUpgraded={() => detachPromise(loadQuota())}
+      />
     </div>
   );
 }

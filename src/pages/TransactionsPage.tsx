@@ -7,6 +7,7 @@ import {
   DatePicker,
   Dropdown,
   Form,
+  Grid,
   Input,
   InputNumber,
   Modal,
@@ -26,6 +27,7 @@ import {
   DownOutlined,
   DownloadOutlined,
   EditOutlined,
+  FilterOutlined,
   PlusOutlined,
   PrinterOutlined,
   StopOutlined,
@@ -62,6 +64,10 @@ import { PageHeader } from '../components/PageHeader';
 import { AppEmpty } from '../components/AppEmpty';
 import { MoneyInput } from '../components/MoneyInput';
 import { OfxImportModal } from '../components/OfxImportModal';
+import { MobileCardList } from '../components/MobileCardList';
+import { FilterBar } from '../components/FilterBar';
+
+const { useBreakpoint } = Grid;
 import {
   buildCsv,
   downloadCsvForExcel,
@@ -173,6 +179,8 @@ function monthlyRowPrint(row: TableRow): string[] {
 
 export function TransactionsPage() {
   const { message, modal } = App.useApp();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
   const master = useAuthStore((s) => s.user?.role === 'MASTER');
   const yearMonth = usePeriodStore((s) => s.yearMonth);
   const [year, month] = useMemo(() => {
@@ -639,6 +647,217 @@ export function TransactionsPage() {
 
   const clearFilters = () => setFilters({});
 
+  const activeFilterCount = [
+    filters.type,
+    filters.categoryId,
+    filters.paymentSource,
+    filters.workspaceAccountId,
+  ].filter(Boolean).length;
+
+  const filterControls = (
+    <FilterBar>
+      <Select
+        allowClear
+        placeholder="Tipo"
+        style={{ width: 160 }}
+        value={filters.type}
+        options={[
+          { value: 'INCOME', label: 'Receita' },
+          { value: 'EXPENSE', label: 'Despesa' },
+        ]}
+        onChange={(tp) => setFilters((f) => ({ ...f, type: tp ?? undefined }))}
+      />
+      <Select
+        allowClear
+        placeholder="Categoria"
+        style={{ width: 220 }}
+        value={filters.categoryId}
+        options={categories.map((c) => ({
+          value: c.id,
+          label: `${c.name} (${c.type === 'INCOME' ? 'R' : 'D'})`,
+        }))}
+        onChange={(categoryId) =>
+          setFilters((f) => ({ ...f, categoryId: categoryId ?? undefined }))
+        }
+      />
+      <Select
+        allowClear
+        placeholder="Conta / espécie"
+        style={{ width: 200 }}
+        value={filters.paymentSource}
+        options={(Object.keys(FILTER_PAYMENT_LABELS) as PaymentSource[]).map(
+          (k) => ({
+            value: k,
+            label: FILTER_PAYMENT_LABELS[k],
+          }),
+        )}
+        onChange={(ps) =>
+          setFilters((f) => ({
+            ...f,
+            paymentSource: ps ?? undefined,
+            workspaceAccountId: ps === 'CASH' ? undefined : f.workspaceAccountId,
+          }))
+        }
+      />
+      <Select
+        allowClear
+        placeholder="Filtrar por conta"
+        style={{ width: 240 }}
+        disabled={filters.paymentSource === 'CASH'}
+        value={filters.workspaceAccountId}
+        options={workspaceAccounts.map((a) => ({
+          value: a.id,
+          label: `${a.name}${a.bankName ? ` · ${a.bankName}` : ''}`,
+        }))}
+        onChange={(id) =>
+          setFilters((f) => ({
+            ...f,
+            workspaceAccountId: id ?? undefined,
+          }))
+        }
+      />
+      {filtersActive && <Button onClick={clearFilters}>Limpar filtros</Button>}
+      <Typography.Text type="secondary">
+        {tableData.length}
+        <Badge status="processing" />
+        linhas visíveis (único + recorrente no mês)
+      </Typography.Text>
+    </FilterBar>
+  );
+
+  const emptyMovements = (
+    <AppEmpty
+      filtered={filtersActive}
+      description={
+        filtersActive
+          ? 'Sem movimentos neste mês nos filtros atuais.'
+          : 'Sem movimentos neste mês.'
+      }
+      onClearFilters={filtersActive ? clearFilters : undefined}
+      actionLabel={!filtersActive && master ? 'Novo lançamento' : undefined}
+      onAction={!filtersActive && master ? openCreate : undefined}
+    />
+  );
+
+  const renderMovementCard = (row: TableRow) => {
+    const isSingle = row.rowKind === 'SINGLE';
+    const title = isSingle ? row.tx.title : row.oc.title;
+    const amt = isSingle ? row.tx.amount : row.oc.amount;
+    const tp = isSingle ? row.tx.type : row.oc.type;
+    const cat = isSingle
+      ? (row.tx.category?.name ?? '—')
+      : (row.oc.categoryName ?? '—');
+    const account = isSingle
+      ? movementAccountLabel(row.tx.paymentSource, row.tx.workspaceAccount)
+      : movementAccountLabel(row.oc.paymentSource, null, row.oc.accountName);
+    const date = isSingle
+      ? dayjs(row.tx.date).format('DD/MM/YYYY')
+      : dayjs(row.oc.debitDateInMonth).format('DD/MM/YYYY');
+    const seriesCancelled = !isSingle
+      ? !!allSeries.find((x) => x.id === row.oc.seriesId)?.cancelledAt
+      : false;
+
+    return (
+      <Card size="small" styles={{ body: { padding: 14 } }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            gap: 12,
+            alignItems: 'flex-start',
+          }}
+        >
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <Typography.Text strong style={{ display: 'block' }}>
+              {title}
+            </Typography.Text>
+            <Space size={4} wrap style={{ marginTop: 6 }}>
+              {isSingle ? (
+                <Tag>Único</Tag>
+              ) : (
+                <Tag color="processing">Recorrente</Tag>
+              )}
+              <Tag color={tp === 'INCOME' ? 'green' : 'red'}>
+                {tp === 'INCOME' ? 'Receita' : 'Despesa'}
+              </Tag>
+            </Space>
+          </div>
+          <Typography.Text
+            strong
+            style={{
+              fontSize: 16,
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
+              color: tp === 'INCOME' ? '#1a936f' : '#c73e1d',
+            }}
+          >
+            {brl(amt)}
+          </Typography.Text>
+        </div>
+
+        <div
+          style={{
+            marginTop: 10,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2,
+          }}
+        >
+          <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+            {date} · {cat}
+          </Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {account}
+          </Typography.Text>
+        </div>
+
+        {master ? (
+          <Space wrap size="small" style={{ marginTop: 12 }}>
+            {isSingle ? (
+              <>
+                <Button
+                  size="small"
+                  icon={<EditOutlined />}
+                  onClick={() => openEdit(row.tx)}
+                >
+                  Editar
+                </Button>
+                <Button
+                  size="small"
+                  danger
+                  icon={<DeleteOutlined />}
+                  onClick={() => confirmDelete(row.tx)}
+                >
+                  Excluir
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  size="small"
+                  icon={<EditOutlined />}
+                  disabled={seriesCancelled}
+                  onClick={() => openRecEdit(row.oc.seriesId)}
+                >
+                  Editar série
+                </Button>
+                <Button
+                  size="small"
+                  danger
+                  icon={<StopOutlined />}
+                  disabled={seriesCancelled}
+                  onClick={() => openCancelSeries(row.oc.seriesId)}
+                >
+                  Encerrar
+                </Button>
+              </>
+            )}
+          </Space>
+        ) : null}
+      </Card>
+    );
+  };
+
   const columns: ColumnsType<TableRow> = [
     {
       title: 'Origem',
@@ -976,81 +1195,28 @@ export function TransactionsPage() {
         below={<MonthSelector />}
       />
 
-      <Card style={{ marginBottom: 16 }}>
-        <Space wrap>
-          <Select
-            allowClear
-            placeholder="Tipo"
-            style={{ width: 160 }}
-            value={filters.type}
-            options={[
-              { value: 'INCOME', label: 'Receita' },
-              { value: 'EXPENSE', label: 'Despesa' },
-            ]}
-            onChange={(tp) =>
-              setFilters((f) => ({ ...f, type: tp ?? undefined }))
-            }
-          />
-          <Select
-            allowClear
-            placeholder="Categoria"
-            style={{ width: 220 }}
-            value={filters.categoryId}
-            options={categories.map((c) => ({
-              value: c.id,
-              label: `${c.name} (${c.type === 'INCOME' ? 'R' : 'D'})`,
-            }))}
-            onChange={(categoryId) =>
-              setFilters((f) => ({ ...f, categoryId: categoryId ?? undefined }))
-            }
-          />
-          <Select
-            allowClear
-            placeholder="Conta / espécie"
-            style={{ width: 200 }}
-            value={filters.paymentSource}
-            options={(
-              Object.keys(FILTER_PAYMENT_LABELS) as PaymentSource[]
-            ).map((k) => ({
-              value: k,
-              label: FILTER_PAYMENT_LABELS[k],
-            }))}
-            onChange={(ps) =>
-              setFilters((f) => ({
-                ...f,
-                paymentSource: ps ?? undefined,
-                workspaceAccountId:
-                  ps === 'CASH' ? undefined : f.workspaceAccountId,
-              }))
-            }
-          />
-          <Select
-            allowClear
-            placeholder="Filtrar por conta"
-            style={{ width: 240 }}
-            disabled={filters.paymentSource === 'CASH'}
-            value={filters.workspaceAccountId}
-            options={workspaceAccounts.map((a) => ({
-              value: a.id,
-              label: `${a.name}${a.bankName ? ` · ${a.bankName}` : ''}`,
-            }))}
-            onChange={(id) =>
-              setFilters((f) => ({
-                ...f,
-                workspaceAccountId: id ?? undefined,
-              }))
-            }
-          />
-          {filtersActive && (
-            <Button onClick={clearFilters}>Limpar filtros</Button>
-          )}
-          <Typography.Text type="secondary">
-            {tableData.length}
-            <Badge status="processing" />
-            linhas visíveis (único + recorrente no mês)
-          </Typography.Text>
-        </Space>
-      </Card>
+      {isMobile ? (
+        <Collapse
+          style={{ marginBottom: 16 }}
+          items={[
+            {
+              key: 'filters',
+              label: (
+                <Space size={6}>
+                  <FilterOutlined />
+                  Filtros
+                  {activeFilterCount > 0 ? (
+                    <Badge count={activeFilterCount} size="small" />
+                  ) : null}
+                </Space>
+              ),
+              children: filterControls,
+            },
+          ]}
+        />
+      ) : (
+        <Card style={{ marginBottom: 16 }}>{filterControls}</Card>
+      )}
 
       <Card size="small" style={{ marginBottom: 16 }}>
         <Typography.Text
@@ -1061,7 +1227,7 @@ export function TransactionsPage() {
           origem ou conta:
         </Typography.Text>
         <Row gutter={[16, 16]}>
-          <Col xs={24} sm={8}>
+          <Col xs={12} sm={8}>
             <Statistic
               title="Total receitas"
               value={totals.income}
@@ -1075,7 +1241,7 @@ export function TransactionsPage() {
               valueStyle={{ color: '#1a936f' }}
             />
           </Col>
-          <Col xs={24} sm={8}>
+          <Col xs={12} sm={8}>
             <Statistic
               title="Total despesas"
               value={totals.expense}
@@ -1108,37 +1274,34 @@ export function TransactionsPage() {
         </Row>
       </Card>
 
-      <Table<TableRow>
-        rowKey="key"
-        loading={loading}
-        dataSource={tableData}
-        columns={columns}
-        size="middle"
-        pagination={{
-          pageSize: 30,
-          showSizeChanger: true,
-          showTotal: (t) => `${t} item(s)`,
-        }}
-        scroll={{ x: 'max-content' }}
-        onChange={onTableSortChange<TableRow>(setSort)}
-        locale={{
-          emptyText: (
-            <AppEmpty
-              filtered={filtersActive}
-              description={
-                filtersActive
-                  ? 'Sem movimentos neste mês nos filtros atuais.'
-                  : 'Sem movimentos neste mês.'
-              }
-              onClearFilters={filtersActive ? clearFilters : undefined}
-              actionLabel={
-                !filtersActive && master ? 'Novo lançamento' : undefined
-              }
-              onAction={!filtersActive && master ? openCreate : undefined}
-            />
-          ),
-        }}
-      />
+      {isMobile ? (
+        <MobileCardList
+          items={tableData}
+          loading={loading}
+          pageSize={30}
+          rowKey={(r) => r.key}
+          empty={emptyMovements}
+          renderItem={renderMovementCard}
+        />
+      ) : (
+        <Table<TableRow>
+          rowKey="key"
+          loading={loading}
+          dataSource={tableData}
+          columns={columns}
+          size="middle"
+          pagination={{
+            pageSize: 30,
+            showSizeChanger: true,
+            showTotal: (t) => `${t} item(s)`,
+          }}
+          scroll={{ x: 'max-content' }}
+          onChange={onTableSortChange<TableRow>(setSort)}
+          locale={{
+            emptyText: emptyMovements,
+          }}
+        />
+      )}
 
       {master && (
         <Collapse
@@ -1147,7 +1310,79 @@ export function TransactionsPage() {
             {
               key: 'series',
               label: 'Cadastro completo de séries recorrentes',
-              children: (
+              children: isMobile ? (
+                <MobileCardList
+                  items={allSeries}
+                  pageSize={8}
+                  rowKey={(r) => r.id}
+                  empty={
+                    <Typography.Text type="secondary">
+                      Nenhuma série cadastrada.
+                    </Typography.Text>
+                  }
+                  renderItem={(r) => (
+                    <Card size="small" styles={{ body: { padding: 14 } }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          gap: 12,
+                          alignItems: 'flex-start',
+                        }}
+                      >
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <Typography.Text strong style={{ display: 'block' }}>
+                            {r.title}
+                          </Typography.Text>
+                          <Space size={4} wrap style={{ marginTop: 6 }}>
+                            <Tag color={r.type === 'INCOME' ? 'green' : 'red'}>
+                              {r.type === 'INCOME' ? 'Receita' : 'Despesa'}
+                            </Tag>
+                            {r.cancelledAt ? (
+                              <Tag color="red">Encerrada</Tag>
+                            ) : (
+                              <Tag color="blue">Ativa</Tag>
+                            )}
+                          </Space>
+                        </div>
+                        <Typography.Text
+                          strong
+                          style={{ fontSize: 16, whiteSpace: 'nowrap' }}
+                        >
+                          {brl(r.amount)}
+                        </Typography.Text>
+                      </div>
+                      <div style={{ marginTop: 10 }}>
+                        <Typography.Text
+                          type="secondary"
+                          style={{ fontSize: 13, display: 'block' }}
+                        >
+                          Dia {r.debitDayOfMonth ?? '—'} ·{' '}
+                          {dayjs(r.startDate).format('DD/MM/YY')} →{' '}
+                          {dayjs(r.endDate).format('DD/MM/YY')}
+                        </Typography.Text>
+                        <Typography.Text
+                          type="secondary"
+                          style={{ fontSize: 12, display: 'block' }}
+                        >
+                          {movementAccountLabel(
+                            r.paymentSource,
+                            r.workspaceAccount,
+                          )}
+                        </Typography.Text>
+                        {r.cancellationReason ? (
+                          <Typography.Text
+                            type="secondary"
+                            style={{ fontSize: 12, display: 'block' }}
+                          >
+                            Motivo: {r.cancellationReason}
+                          </Typography.Text>
+                        ) : null}
+                      </div>
+                    </Card>
+                  )}
+                />
+              ) : (
                 <Table<RecurringSeries>
                   rowKey="id"
                   dataSource={allSeries}

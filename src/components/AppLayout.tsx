@@ -1,5 +1,6 @@
-import styled, { css } from 'styled-components';
+import styled, { css } from "styled-components";
 import {
+  Badge,
   Layout,
   Menu,
   Typography,
@@ -12,8 +13,8 @@ import {
   Tag,
   Tooltip,
   App,
-} from 'antd';
-import type { MenuProps } from 'antd';
+} from "antd";
+import type { MenuProps } from "antd";
 import {
   DashboardOutlined,
   AppstoreOutlined,
@@ -36,20 +37,28 @@ import {
   MoonOutlined,
   SunOutlined,
   SettingOutlined,
-} from '@ant-design/icons';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useTheme } from 'styled-components';
-import { useAuthStore } from '../store/authStore';
-import { useThemeStore } from '../store/themeStore';
-import { useWorkspacePrefsStore } from '../store/workspacePrefsStore';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { fetchWorkspaces } from '../services/financeApi';
-import type { Workspace } from '../types';
-import { AppFooter } from './AppFooter';
-import { DailyMotivationModal } from './DailyMotivationModal';
-import { InsuranceAlertsBell } from './InsuranceAlertsBell';
-import { BillsAlertsBell } from './BillsAlertsBell';
-import { WorkspacePickerModal } from './WorkspacePickerModal';
+  CreditCardOutlined,
+  CustomerServiceOutlined,
+  CrownOutlined,
+} from "@ant-design/icons";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { useTheme } from "styled-components";
+import { useAuthStore } from "../store/authStore";
+import { useThemeStore } from "../store/themeStore";
+import { useWorkspacePrefsStore } from "../store/workspacePrefsStore";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  fetchAuthMe,
+  fetchTicketsUnreadCount,
+  fetchWorkspaces,
+} from "../services/financeApi";
+import type { Workspace } from "../types";
+import { AppFooter } from "./AppFooter";
+import { LicenseBanner } from "./LicenseBanner";
+import { DailyMotivationModal } from "./DailyMotivationModal";
+import { InsuranceAlertsBell } from "./InsuranceAlertsBell";
+import { BillsAlertsBell } from "./BillsAlertsBell";
+import { WorkspacePickerModal } from "./WorkspacePickerModal";
 
 const { Header, Sider, Content } = Layout;
 const { useBreakpoint } = Grid;
@@ -71,9 +80,7 @@ const SideShell = styled.div<{ $collapsed: boolean }>`
   );
   border-right: 1px solid
     ${(p) =>
-      p.theme.mode === 'dark'
-        ? 'rgba(196,165,116,0.14)'
-        : 'transparent'};
+      p.theme.mode === "dark" ? "rgba(196,165,116,0.14)" : "transparent"};
 `;
 
 const Brand = styled.div<{ $collapsed: boolean }>`
@@ -82,13 +89,13 @@ const Brand = styled.div<{ $collapsed: boolean }>`
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: ${(p) => (p.$collapsed ? '0' : '8px')};
-  padding: ${(p) => (p.$collapsed ? '12px 12px 16px' : '12px 18px 18px')};
+  gap: ${(p) => (p.$collapsed ? "0" : "8px")};
+  padding: ${(p) => (p.$collapsed ? "12px 12px 16px" : "12px 18px 18px")};
   border-bottom: 1px solid
     ${(p) =>
-      p.theme.mode === 'dark'
-        ? 'rgba(196,165,116,0.14)'
-        : 'rgba(255, 255, 255, 0.08)'};
+      p.theme.mode === "dark"
+        ? "rgba(196,165,116,0.14)"
+        : "rgba(255, 255, 255, 0.08)"};
   flex-shrink: 0;
   position: relative;
 `;
@@ -98,10 +105,10 @@ const BrandMark = styled.div`
   height: 36px;
   border-radius: 10px;
   background: ${(p) =>
-    p.theme.mode === 'dark'
+    p.theme.mode === "dark"
       ? p.theme.colors.champagne
       : p.theme.colors.sidebarActive};
-  color: ${(p) => (p.theme.mode === 'dark' ? '#0b0c0f' : '#fff')};
+  color: ${(p) => (p.theme.mode === "dark" ? "#0b0c0f" : "#fff")};
   font-weight: 700;
   font-size: 16px;
   letter-spacing: -0.02em;
@@ -134,18 +141,18 @@ const BrandSub = styled.div`
 `;
 
 const WorkspaceChip = styled.div<{ $collapsed: boolean }>`
-  margin: ${(p) => (p.$collapsed ? '10px 8px 4px' : '12px 14px 6px')};
-  padding: ${(p) => (p.$collapsed ? '8px' : '10px 12px')};
+  margin: ${(p) => (p.$collapsed ? "10px 8px 4px" : "12px 14px 6px")};
+  padding: ${(p) => (p.$collapsed ? "8px" : "10px 12px")};
   border-radius: 10px;
   background: ${(p) =>
-    p.theme.mode === 'dark'
-      ? 'rgba(196,165,116,0.08)'
-      : 'rgba(255, 255, 255, 0.06)'};
+    p.theme.mode === "dark"
+      ? "rgba(196,165,116,0.08)"
+      : "rgba(255, 255, 255, 0.06)"};
   border: 1px solid
     ${(p) =>
-      p.theme.mode === 'dark'
-        ? 'rgba(196,165,116,0.16)'
-        : 'rgba(255, 255, 255, 0.08)'};
+      p.theme.mode === "dark"
+        ? "rgba(196,165,116,0.16)"
+        : "rgba(255, 255, 255, 0.08)"};
   flex-shrink: 0;
   ${(p) =>
     p.$collapsed &&
@@ -213,9 +220,9 @@ const NavScroll = styled.div`
     height: 40px !important;
     line-height: 40px !important;
     color: ${(p) =>
-      p.theme.mode === 'dark'
-        ? 'rgba(235,230,220,0.72)'
-        : 'rgba(255, 255, 255, 0.72)'} !important;
+      p.theme.mode === "dark"
+        ? "rgba(235,230,220,0.72)"
+        : "rgba(255, 255, 255, 0.72)"} !important;
     font-weight: 500;
   }
 
@@ -226,17 +233,17 @@ const NavScroll = styled.div`
   .side-nav-menu .ant-menu-item:hover {
     color: ${(p) => p.theme.colors.sidebarText} !important;
     background: ${(p) =>
-      p.theme.mode === 'dark'
-        ? 'rgba(196,165,116,0.1)'
-        : 'rgba(255, 255, 255, 0.08)'} !important;
+      p.theme.mode === "dark"
+        ? "rgba(196,165,116,0.1)"
+        : "rgba(255, 255, 255, 0.08)"} !important;
   }
 
   .side-nav-menu .ant-menu-item-selected {
     color: ${(p) => p.theme.colors.sidebarText} !important;
     background: ${(p) =>
-      p.theme.mode === 'dark'
-        ? 'rgba(196,165,116,0.18)'
-        : 'rgba(26, 147, 111, 0.28)'} !important;
+      p.theme.mode === "dark"
+        ? "rgba(196,165,116,0.18)"
+        : "rgba(26, 147, 111, 0.28)"} !important;
     box-shadow: inset 3px 0 0 ${(p) => p.theme.colors.sidebarActive};
   }
 
@@ -255,20 +262,20 @@ const NavScroll = styled.div`
   .side-nav-menu.ant-menu-inline-collapsed .ant-menu-item-selected {
     box-shadow: none;
     background: ${(p) =>
-      p.theme.mode === 'dark'
-        ? 'rgba(196,165,116,0.28)'
-        : 'rgba(26, 147, 111, 0.4)'} !important;
+      p.theme.mode === "dark"
+        ? "rgba(196,165,116,0.28)"
+        : "rgba(26, 147, 111, 0.4)"} !important;
   }
 `;
 
 const SideFooter = styled.div<{ $collapsed: boolean }>`
   flex-shrink: 0;
-  padding: ${(p) => (p.$collapsed ? '10px 8px 14px' : '12px 14px 16px')};
+  padding: ${(p) => (p.$collapsed ? "10px 8px 14px" : "12px 14px 16px")};
   border-top: 1px solid
     ${(p) =>
-      p.theme.mode === 'dark'
-        ? 'rgba(196,165,116,0.14)'
-        : 'rgba(255, 255, 255, 0.08)'};
+      p.theme.mode === "dark"
+        ? "rgba(196,165,116,0.14)"
+        : "rgba(255, 255, 255, 0.08)"};
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -294,13 +301,13 @@ const UserCard = styled.button<{ $collapsed: boolean }>`
 
   &:hover {
     background: ${(p) =>
-      p.theme.mode === 'dark'
-        ? 'rgba(196,165,116,0.1)'
-        : 'rgba(255, 255, 255, 0.08)'};
+      p.theme.mode === "dark"
+        ? "rgba(196,165,116,0.1)"
+        : "rgba(255, 255, 255, 0.08)"};
     border-color: ${(p) =>
-      p.theme.mode === 'dark'
-        ? 'rgba(196,165,116,0.16)'
-        : 'rgba(255, 255, 255, 0.1)'};
+      p.theme.mode === "dark"
+        ? "rgba(196,165,116,0.16)"
+        : "rgba(255, 255, 255, 0.1)"};
   }
 
   ${(p) =>
@@ -316,9 +323,9 @@ const UserAvatar = styled.div`
   height: 32px;
   border-radius: 50%;
   background: ${(p) =>
-    p.theme.mode === 'dark'
-      ? 'rgba(196,165,116,0.16)'
-      : 'rgba(255, 255, 255, 0.12)'};
+    p.theme.mode === "dark"
+      ? "rgba(196,165,116,0.16)"
+      : "rgba(255, 255, 255, 0.12)"};
   color: ${(p) => p.theme.colors.sidebarText};
   display: flex;
   align-items: center;
@@ -359,24 +366,24 @@ const CollapseBtn = styled(Button)`
   && {
     color: ${(p) => p.theme.colors.sidebarMuted};
     border-color: ${(p) =>
-      p.theme.mode === 'dark'
-        ? 'rgba(196,165,116,0.2)'
-        : 'rgba(255, 255, 255, 0.12)'};
+      p.theme.mode === "dark"
+        ? "rgba(196,165,116,0.2)"
+        : "rgba(255, 255, 255, 0.12)"};
     background: ${(p) =>
-      p.theme.mode === 'dark'
-        ? 'rgba(196,165,116,0.06)'
-        : 'rgba(255, 255, 255, 0.04)'};
+      p.theme.mode === "dark"
+        ? "rgba(196,165,116,0.06)"
+        : "rgba(255, 255, 255, 0.04)"};
   }
   &&:hover {
     color: ${(p) => p.theme.colors.sidebarText} !important;
     border-color: ${(p) =>
-      p.theme.mode === 'dark'
-        ? 'rgba(196,165,116,0.4)'
-        : 'rgba(255, 255, 255, 0.28)'} !important;
+      p.theme.mode === "dark"
+        ? "rgba(196,165,116,0.4)"
+        : "rgba(255, 255, 255, 0.28)"} !important;
     background: ${(p) =>
-      p.theme.mode === 'dark'
-        ? 'rgba(196,165,116,0.12)'
-        : 'rgba(255, 255, 255, 0.1)'} !important;
+      p.theme.mode === "dark"
+        ? "rgba(196,165,116,0.12)"
+        : "rgba(255, 255, 255, 0.1)"} !important;
   }
 `;
 
@@ -387,9 +394,9 @@ const DrawerClose = styled(Button)`
   &&:hover {
     color: ${(p) => p.theme.colors.sidebarText} !important;
     background: ${(p) =>
-      p.theme.mode === 'dark'
-        ? 'rgba(196,165,116,0.1)'
-        : 'rgba(255, 255, 255, 0.1)'} !important;
+      p.theme.mode === "dark"
+        ? "rgba(196,165,116,0.1)"
+        : "rgba(255, 255, 255, 0.1)"} !important;
   }
 `;
 
@@ -423,7 +430,7 @@ const UserEmail = styled(Typography.Text)`
 `;
 
 const AppHeader = styled(Header)<{ $mobile?: boolean }>`
-  padding: ${(p) => (p.$mobile ? '0 12px' : '0 20px')};
+  padding: ${(p) => (p.$mobile ? "0 8px" : "0 20px")};
   background: ${(p) => p.theme.colors.headerBg} !important;
   display: flex;
   align-items: center;
@@ -433,16 +440,46 @@ const AppHeader = styled(Header)<{ $mobile?: boolean }>`
   position: sticky;
   top: 0;
   z-index: 10;
-  height: 64px;
-  line-height: 64px;
+  height: ${(p) => (p.$mobile ? "56px" : "64px")};
+  line-height: ${(p) => (p.$mobile ? "56px" : "64px")};
+  overflow: hidden;
+`;
+
+const HeaderSide = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+`;
+
+const HeaderTitle = styled.div`
+  min-width: 0;
+  line-height: 1.2;
+`;
+
+const HeaderTitleMain = styled.div`
+  font-size: 14px;
+  font-weight: 600;
+  color: ${(p) => p.theme.colors.text};
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+`;
+
+const HeaderTitleSub = styled.div`
+  font-size: 11px;
+  color: ${(p) => p.theme.colors.textMuted};
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 `;
 
 function menuGroup(
   label: string,
-  children: NonNullable<MenuProps['items']>,
-): NonNullable<MenuProps['items']>[number] {
+  children: NonNullable<MenuProps["items"]>,
+): NonNullable<MenuProps["items"]>[number] {
   return {
-    type: 'group',
+    type: "group",
     label,
     children,
   };
@@ -470,7 +507,7 @@ export function AppLayout() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
 
   const loadWs = useCallback(async () => {
-    if (user?.role !== 'MASTER') return;
+    if (user?.role !== "MASTER") return;
     try {
       const list = await fetchWorkspaces();
       setWorkspaces(list);
@@ -504,106 +541,150 @@ export function AppLayout() {
     void loadWs();
   }, [loadWs]);
 
+  const setUser = useAuthStore((s) => s.setUser);
+  // Sincroniza perfil e situação da licença ao entrar no app.
+  useEffect(() => {
+    fetchAuthMe()
+      .then(setUser)
+      .catch(() => {
+        /* sessão inválida já é tratada no interceptor */
+      });
+  }, [setUser]);
+
   useEffect(() => {
     setMobileOpen(false);
   }, [location.pathname]);
 
-  const masterMenu: MenuProps['items'] = useMemo(
+  // Contador de respostas não lidas: reconsultado a cada troca de página.
+  const [ticketsUnread, setTicketsUnread] = useState(0);
+  useEffect(() => {
+    fetchTicketsUnreadCount()
+      .then(setTicketsUnread)
+      .catch(() => setTicketsUnread(0));
+  }, [location.pathname]);
+
+  const supportEntries: NonNullable<MenuProps["items"]> = useMemo(
     () => [
-      menuGroup('Visão geral', [
-        { key: '/dashboard', icon: <DashboardOutlined />, label: 'Dashboard' },
-        { key: '/workspaces', icon: <AppstoreOutlined />, label: 'Espaços' },
+      {
+        key: "/suporte",
+        icon: <CustomerServiceOutlined />,
+        title: "Suporte",
+        label: (
+          <Badge count={ticketsUnread} size="small" offset={[10, 0]}>
+            <span>Suporte</span>
+          </Badge>
+        ),
+      },
+      ...(user?.isManager
+        ? [{ key: "/gestao", icon: <CrownOutlined />, label: "Gestão" }]
+        : []),
+    ],
+    [ticketsUnread, user?.isManager],
+  );
+
+  const masterMenu: MenuProps["items"] = useMemo(
+    () => [
+      menuGroup("Visão geral", [
+        { key: "/dashboard", icon: <DashboardOutlined />, label: "Dashboard" },
+        { key: "/workspaces", icon: <AppstoreOutlined />, label: "Espaços" },
       ]),
-      menuGroup('Operações', [
+      menuGroup("Operações", [
         {
-          key: '/transactions',
+          key: "/transactions",
           icon: <TransactionOutlined />,
-          label: 'Lançamentos',
+          label: "Lançamentos",
         },
         {
-          key: '/contas',
+          key: "/contas",
           icon: <AccountBookOutlined />,
-          label: 'Contas a pagar',
+          label: "Contas a pagar",
         },
       ]),
-      menuGroup('Patrimônio', [
+      menuGroup("Patrimônio", [
         {
-          key: '/investments',
+          key: "/investments",
           icon: <LineChartOutlined />,
-          label: 'Investimentos',
+          label: "Investimentos",
         },
-        { key: '/economias', icon: <TrophyOutlined />, label: 'Economias' },
+        { key: "/economias", icon: <TrophyOutlined />, label: "Economias" },
         {
-          key: '/seguros',
+          key: "/seguros",
           icon: <SafetyCertificateOutlined />,
-          label: 'Seguros',
+          label: "Seguros",
         },
         {
-          key: '/documentos',
+          key: "/documentos",
           icon: <FolderOpenOutlined />,
-          label: 'Documentos',
+          label: "Documentos",
         },
       ]),
-      menuGroup('Configuração', [
-        { key: '/categories', icon: <TagsOutlined />, label: 'Categorias' },
-        { key: '/users', icon: <TeamOutlined />, label: 'Usuários cliente' },
+      menuGroup("Configuração", [
+        { key: "/categories", icon: <TagsOutlined />, label: "Categorias" },
+        { key: "/users", icon: <TeamOutlined />, label: "Usuários cliente" },
         {
-          key: '/configuracoes',
+          key: "/configuracoes",
           icon: <SettingOutlined />,
-          label: 'Configurações',
+          label: "Configurações",
+        },
+        {
+          key: "/assinatura",
+          icon: <CreditCardOutlined />,
+          label: "Assinatura",
         },
       ]),
+      menuGroup("Ajuda", supportEntries),
     ],
-    [],
+    [supportEntries],
   );
 
-  const clientMenu: MenuProps['items'] = useMemo(
+  const clientMenu: MenuProps["items"] = useMemo(
     () => [
-      menuGroup('Visão geral', [
-        { key: '/dashboard', icon: <DashboardOutlined />, label: 'Dashboard' },
+      menuGroup("Visão geral", [
+        { key: "/dashboard", icon: <DashboardOutlined />, label: "Dashboard" },
       ]),
-      menuGroup('Operações', [
+      menuGroup("Operações", [
         {
-          key: '/transactions',
+          key: "/transactions",
           icon: <TransactionOutlined />,
-          label: 'Lançamentos',
+          label: "Lançamentos",
         },
         {
-          key: '/contas',
+          key: "/contas",
           icon: <AccountBookOutlined />,
-          label: 'Contas a pagar',
+          label: "Contas a pagar",
         },
       ]),
-      menuGroup('Patrimônio', [
+      menuGroup("Patrimônio", [
         {
-          key: '/investments',
+          key: "/investments",
           icon: <LineChartOutlined />,
-          label: 'Investimentos',
+          label: "Investimentos",
         },
-        { key: '/economias', icon: <TrophyOutlined />, label: 'Economias' },
+        { key: "/economias", icon: <TrophyOutlined />, label: "Economias" },
         {
-          key: '/seguros',
+          key: "/seguros",
           icon: <SafetyCertificateOutlined />,
-          label: 'Seguros',
+          label: "Seguros",
         },
         {
-          key: '/documentos',
+          key: "/documentos",
           icon: <FolderOpenOutlined />,
-          label: 'Documentos',
+          label: "Documentos",
         },
       ]),
+      menuGroup("Ajuda", supportEntries),
     ],
-    [],
+    [supportEntries],
   );
 
-  const menuItems = user?.role === 'MASTER' ? masterMenu : clientMenu;
+  const menuItems = user?.role === "MASTER" ? masterMenu : clientMenu;
 
   const menuKeys = useMemo(() => {
     const keys: string[] = [];
     for (const item of menuItems ?? []) {
-      if (!item || !('children' in item) || !item.children) continue;
+      if (!item || !("children" in item) || !item.children) continue;
       for (const child of item.children) {
-        if (child && 'key' in child && child.key != null) {
+        if (child && "key" in child && child.key != null) {
           keys.push(String(child.key));
         }
       }
@@ -616,10 +697,34 @@ export function AppLayout() {
     const hit = menuKeys
       .filter((k) => k && (path === k || path.startsWith(`${k}/`)))
       .sort((a, b) => b.length - a.length)[0];
-    return hit ? [hit] : ['/dashboard'];
+    return hit ? [hit] : ["/dashboard"];
   }, [location.pathname, menuKeys]);
 
-  const onMenuClick: MenuProps['onClick'] = ({ key }) => {
+  const menuLabels = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of menuItems ?? []) {
+      if (!item || !("children" in item) || !item.children) continue;
+      for (const child of item.children) {
+        if (!child || !("key" in child) || child.key == null) continue;
+        // `title` cobre os itens cujo label é um nó React (ex.: badge de não lidos).
+        const title =
+          "title" in child && typeof child.title === "string"
+            ? child.title
+            : "label" in child && typeof child.label === "string"
+              ? child.label
+              : null;
+        if (title) {
+          map.set(String(child.key), title);
+        }
+      }
+    }
+    return map;
+  }, [menuItems]);
+
+  const currentPageLabel =
+    menuLabels.get(selectedKeys[0] ?? "") ?? "Financeiro";
+
+  const onMenuClick: MenuProps["onClick"] = ({ key }) => {
     navigate(String(key));
     setMobileOpen(false);
     if (!isMobile) {
@@ -627,58 +732,86 @@ export function AppLayout() {
     }
   };
 
-  const accountMenuItems: MenuProps['items'] = [
+  const accountMenuItems: MenuProps["items"] = [
     {
-      key: 'toggle-theme',
-      icon: mode === 'dark' ? <SunOutlined /> : <MoonOutlined />,
-      label: mode === 'dark' ? 'Tema claro' : 'Tema escuro',
+      key: "toggle-theme",
+      icon: mode === "dark" ? <SunOutlined /> : <MoonOutlined />,
+      label: mode === "dark" ? "Tema claro" : "Tema escuro",
     },
-    ...(user?.role === 'MASTER'
+    ...(user?.role === "MASTER"
       ? [
           {
-            key: 'settings',
+            key: "subscription",
+            icon: <CreditCardOutlined />,
+            label: "Assinatura",
+          },
+          {
+            key: "settings",
             icon: <SettingOutlined />,
-            label: 'Configurações',
+            label: "Configurações",
           },
         ]
       : []),
     {
-      key: 'change-password',
-      icon: <LockOutlined />,
-      label: 'Mudar senha',
+      key: "support",
+      icon: <CustomerServiceOutlined />,
+      label: "Suporte",
     },
-    { type: 'divider' as const },
+    ...(user?.isManager
+      ? [{ key: "manager", icon: <CrownOutlined />, label: "Gestão" }]
+      : []),
     {
-      key: 'logout',
+      key: "change-password",
+      icon: <LockOutlined />,
+      label: "Mudar senha",
+    },
+    { type: "divider" as const },
+    {
+      key: "logout",
       icon: <LogoutOutlined />,
-      label: 'Sair',
+      label: "Sair",
       danger: true,
     },
   ];
 
-  const onAccountMenuClick: MenuProps['onClick'] = ({ key }) => {
-    if (key === 'toggle-theme') {
+  const onAccountMenuClick: MenuProps["onClick"] = ({ key }) => {
+    if (key === "toggle-theme") {
       toggleMode();
       return;
     }
-    if (key === 'settings') {
-      navigate('/configuracoes');
+    if (key === "subscription") {
+      navigate("/assinatura");
       setMobileOpen(false);
       return;
     }
-    if (key === 'change-password') {
-      message.info('Em breve: alteração de senha estará disponível.');
+    if (key === "settings") {
+      navigate("/configuracoes");
+      setMobileOpen(false);
       return;
     }
-    if (key === 'logout') {
+    if (key === "support") {
+      navigate("/suporte");
+      setMobileOpen(false);
+      return;
+    }
+    if (key === "manager") {
+      navigate("/gestao");
+      setMobileOpen(false);
+      return;
+    }
+    if (key === "change-password") {
+      message.info("Em breve: alteração de senha estará disponível.");
+      return;
+    }
+    if (key === "logout") {
       logout();
-      navigate('/login', { replace: true });
+      navigate("/login", { replace: true });
     }
   };
 
   const activeWsName = workspaces.find((w) => w.id === activeWorkspaceId)?.name;
   const sideCollapsed = !isMobile && collapsed;
-  const roleLabel = user?.role === 'MASTER' ? 'Administrador' : 'Cliente';
+  const roleLabel = user?.role === "MASTER" ? "Administrador" : "Cliente";
 
   const sideMenu = (
     <SideShell $collapsed={sideCollapsed}>
@@ -687,9 +820,9 @@ export function AppLayout() {
           <CollapseBtn
             icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
             onClick={() => setCollapsed((c) => !c)}
-            aria-label={collapsed ? 'Expandir menu' : 'Recolher menu'}
+            aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
           >
-            {!sideCollapsed ? 'Recolher' : null}
+            {!sideCollapsed ? "Recolher" : null}
           </CollapseBtn>
         </CollapseBar>
       )}
@@ -708,22 +841,36 @@ export function AppLayout() {
             icon={<CloseOutlined />}
             aria-label="Fechar menu"
             onClick={() => setMobileOpen(false)}
-            style={{ position: 'absolute', top: 8, right: 8 }}
+            style={{ position: "absolute", top: 8, right: 8 }}
           />
         )}
       </Brand>
 
-      {user?.role === 'MASTER' && (!sideCollapsed || isMobile) && (
+      {user?.role === "MASTER" && (!sideCollapsed || isMobile) && (
         <WorkspaceChip $collapsed={false}>
           <WorkspaceLabel>Espaço ativo</WorkspaceLabel>
-          <WorkspaceName title={activeWsName ?? undefined}>
-            {activeWsName ?? 'Nenhum selecionado'}
-          </WorkspaceName>
+          {isMobile ? (
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder="Selecionar espaço"
+              size="small"
+              style={{ width: "100%" }}
+              options={workspaces.map((w) => ({ value: w.id, label: w.name }))}
+              value={activeWorkspaceId ?? undefined}
+              onChange={(v) => setActiveWorkspace(v ?? null)}
+            />
+          ) : (
+            <WorkspaceName title={activeWsName ?? undefined}>
+              {activeWsName ?? "Nenhum selecionado"}
+            </WorkspaceName>
+          )}
         </WorkspaceChip>
       )}
-      {user?.role === 'MASTER' && sideCollapsed && !isMobile && (
+      {user?.role === "MASTER" && sideCollapsed && !isMobile && (
         <Tooltip
-          title={activeWsName ?? 'Nenhum espaço ativo'}
+          title={activeWsName ?? "Nenhum espaço ativo"}
           placement="right"
         >
           <WorkspaceChip $collapsed>
@@ -740,7 +887,7 @@ export function AppLayout() {
           theme="dark"
           mode="inline"
           inlineCollapsed={sideCollapsed}
-          selectedKeys={selectedKeys.length ? selectedKeys : ['/dashboard']}
+          selectedKeys={selectedKeys.length ? selectedKeys : ["/dashboard"]}
           items={menuItems}
           onClick={onMenuClick}
         />
@@ -749,8 +896,8 @@ export function AppLayout() {
       <SideFooter $collapsed={sideCollapsed}>
         <Dropdown
           menu={{ items: accountMenuItems, onClick: onAccountMenuClick }}
-          trigger={['click']}
-          placement={sideCollapsed ? 'topRight' : 'topLeft'}
+          trigger={["click"]}
+          placement={sideCollapsed ? "topRight" : "topLeft"}
         >
           <UserCard
             type="button"
@@ -764,19 +911,19 @@ export function AppLayout() {
               <>
                 <UserMeta>
                   <UserName title={user?.name}>
-                    {user?.name?.split(' ')[0]}
+                    {user?.name?.split(" ")[0]}
                   </UserName>
                   <UserRole>
                     {roleLabel}
-                    {user?.role === 'MASTER' ? (
+                    {user?.role === "MASTER" ? (
                       <Tag
                         color="processing"
                         style={{
                           marginInlineStart: 6,
                           fontSize: 10,
-                          lineHeight: '16px',
+                          lineHeight: "16px",
                           paddingInline: 4,
-                          border: 'none',
+                          border: "none",
                         }}
                       >
                         MASTER
@@ -788,7 +935,7 @@ export function AppLayout() {
                   style={{
                     color: theme.colors.sidebarMuted,
                     fontSize: 10,
-                    marginLeft: 'auto',
+                    marginLeft: "auto",
                     flexShrink: 0,
                   }}
                 />
@@ -813,9 +960,9 @@ export function AppLayout() {
             collapsedWidth={76}
             style={{
               background: theme.colors.sidebarBgDeep,
-              overflow: 'hidden',
-              height: '100vh',
-              position: 'sticky',
+              overflow: "hidden",
+              height: "100vh",
+              position: "sticky",
               top: 0,
               left: 0,
             }}
@@ -827,10 +974,10 @@ export function AppLayout() {
             placement="left"
             open={mobileOpen}
             onClose={() => setMobileOpen(false)}
-            size={288}
+            size="min(290px, 85vw)"
             styles={{
-              body: { padding: 0, height: '100%' },
-              header: { display: 'none' },
+              body: { padding: 0, height: "100%" },
+              header: { display: "none" },
             }}
           >
             {sideMenu}
@@ -839,75 +986,107 @@ export function AppLayout() {
         <Layout
           style={{
             minWidth: 0,
-            minHeight: '100vh',
-            display: 'flex',
-            flexDirection: 'column',
+            minHeight: "100vh",
+            display: "flex",
+            flexDirection: "column",
           }}
         >
           <AppHeader $mobile={isMobile}>
-            <Space wrap style={{ flex: 1, minWidth: 0 }} size="small">
-              {isMobile && (
-                <Button
-                  type="text"
-                  icon={<MenuOutlined />}
-                  onClick={() => setMobileOpen(true)}
-                  aria-label="Abrir menu"
-                />
-              )}
-              {user?.role === 'MASTER' && (
-                <Select
-                  allowClear
-                  showSearch
-                  optionFilterProp="label"
-                  placeholder="Espaço ativo"
-                  style={{
-                    minWidth: isMobile ? 140 : 220,
-                    maxWidth: 320,
-                    width: isMobile ? '100%' : undefined,
-                  }}
-                  options={workspaces.map((w) => ({
-                    value: w.id,
-                    label: w.name,
-                  }))}
-                  value={activeWorkspaceId ?? undefined}
-                  onChange={(v) => setActiveWorkspace(v ?? null)}
-                />
-              )}
-              {user?.role === 'MASTER' && activeWsName && !isMobile ? (
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  Trabalhando em <strong>{activeWsName}</strong>
-                </Typography.Text>
-              ) : null}
-            </Space>
-            <Space size="small" style={{ flexShrink: 0 }}>
-              <Tooltip
-                title={mode === 'dark' ? 'Tema claro' : 'Tema escuro'}
-              >
-                <Button
-                  type="text"
-                  aria-label={
-                    mode === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'
-                  }
-                  icon={mode === 'dark' ? <SunOutlined /> : <MoonOutlined />}
-                  onClick={() => toggleMode()}
-                />
-              </Tooltip>
-              <InsuranceAlertsBell />
-              <BillsAlertsBell />
-              <UserEmail type="secondary">{user?.email}</UserEmail>
-              <Dropdown
-                menu={{ items: accountMenuItems, onClick: onAccountMenuClick }}
-              >
-                <Button
-                  type="primary"
-                  ghost
-                  size={isMobile ? 'small' : 'middle'}
-                >
-                  {user?.name?.split(' ')[0] ?? 'Conta'}
-                </Button>
-              </Dropdown>
-            </Space>
+            {isMobile ? (
+              <>
+                <HeaderSide style={{ flex: 1, minWidth: 0 }}>
+                  <Button
+                    type="text"
+                    icon={<MenuOutlined />}
+                    onClick={() => setMobileOpen(true)}
+                    aria-label="Abrir menu"
+                  />
+                  <HeaderTitle>
+                    <HeaderTitleMain>{currentPageLabel}</HeaderTitleMain>
+                    {user?.role === "MASTER" ? (
+                      <HeaderTitleSub>
+                        {activeWsName ?? "Nenhum espaço ativo"}
+                      </HeaderTitleSub>
+                    ) : null}
+                  </HeaderTitle>
+                </HeaderSide>
+                <HeaderSide style={{ flexShrink: 0 }}>
+                  <InsuranceAlertsBell />
+                  <BillsAlertsBell />
+                  <Dropdown
+                    menu={{
+                      items: accountMenuItems,
+                      onClick: onAccountMenuClick,
+                    }}
+                    trigger={["click"]}
+                  >
+                    <Button
+                      type="text"
+                      icon={<UserOutlined />}
+                      aria-label="Conta do usuário"
+                    />
+                  </Dropdown>
+                </HeaderSide>
+              </>
+            ) : (
+              <>
+                <Space wrap style={{ flex: 1, minWidth: 0 }} size="small">
+                  {user?.role === "MASTER" && (
+                    <Select
+                      allowClear
+                      showSearch
+                      optionFilterProp="label"
+                      placeholder="Espaço ativo"
+                      style={{ minWidth: 220, maxWidth: 320 }}
+                      options={workspaces.map((w) => ({
+                        value: w.id,
+                        label: w.name,
+                      }))}
+                      value={activeWorkspaceId ?? undefined}
+                      onChange={(v) => setActiveWorkspace(v ?? null)}
+                    />
+                  )}
+                  {user?.role === "MASTER" && activeWsName ? (
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      Trabalhando em <strong>{activeWsName}</strong>
+                    </Typography.Text>
+                  ) : null}
+                </Space>
+                <Space size="small" style={{ flexShrink: 0 }}>
+                  <Tooltip
+                    title={mode === "dark" ? "Tema claro" : "Tema escuro"}
+                  >
+                    <Button
+                      type="text"
+                      aria-label={
+                        mode === "dark"
+                          ? "Ativar tema claro"
+                          : "Ativar tema escuro"
+                      }
+                      icon={
+                        mode === "dark" ? <SunOutlined /> : <MoonOutlined />
+                      }
+                      onClick={() => toggleMode()}
+                    />
+                  </Tooltip>
+                  <InsuranceAlertsBell />
+                  <BillsAlertsBell />
+                  <UserEmail type="secondary">{user?.email}</UserEmail>
+                  <Dropdown
+                    menu={{
+                      items: accountMenuItems,
+                      onClick: onAccountMenuClick,
+                    }}
+                  >
+                    <Button type="primary" ghost>
+                      {user?.name?.split(" ")[0] ?? "Conta"}
+                    </Button>
+                  </Dropdown>
+                </Space>
+              </>
+            )}
           </AppHeader>
+          <LicenseBanner />
           <ContentWrap>
             <Outlet />
           </ContentWrap>

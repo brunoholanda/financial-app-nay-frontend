@@ -19,9 +19,11 @@ import type { Workspace } from '../types';
 import { useAuthStore } from '../store/authStore';
 import { useWorkspacePrefsStore } from '../store/workspacePrefsStore';
 import { detachPromise } from '../utils/detachPromise';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 export function SettingsPage() {
   const { message } = App.useApp();
+  const isMobile = useIsMobile();
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
   const activeWorkspaceId = useAuthStore((s) => s.activeWorkspaceId);
@@ -172,10 +174,9 @@ export function SettingsPage() {
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       gap: 16,
-                      flexWrap: 'wrap',
                     }}
                   >
-                    <div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
                       <Typography.Text strong>Perguntar a cada login</Typography.Text>
                       <div>
                         <Typography.Text type="secondary" style={{ fontSize: 13 }}>
@@ -217,7 +218,11 @@ export function SettingsPage() {
                     />
                   </div>
 
-                  <Button type="primary" onClick={onSaveWorkspace}>
+                  <Button
+                    type="primary"
+                    block={isMobile}
+                    onClick={onSaveWorkspace}
+                  >
                     Salvar preferência
                   </Button>
                 </Space>
@@ -242,10 +247,9 @@ export function SettingsPage() {
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       gap: 16,
-                      flexWrap: 'wrap',
                     }}
                   >
-                    <div style={{ maxWidth: 520 }}>
+                    <div style={{ flex: 1, minWidth: 0, maxWidth: 520 }}>
                       <Typography.Text strong>
                         Contas a pagar vencidas / a vencer
                       </Typography.Text>
@@ -269,10 +273,9 @@ export function SettingsPage() {
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       gap: 16,
-                      flexWrap: 'wrap',
                     }}
                   >
-                    <div style={{ maxWidth: 520 }}>
+                    <div style={{ flex: 1, minWidth: 0, maxWidth: 520 }}>
                       <Typography.Text strong>
                         Seguros vencidos / a vencer
                       </Typography.Text>
@@ -292,6 +295,7 @@ export function SettingsPage() {
 
                   <Button
                     type="primary"
+                    block={isMobile}
                     loading={notifSaving}
                     onClick={() => {
                       detachPromise(onSaveNotifications());

@@ -14,10 +14,15 @@ const GlobalAppStyles = createGlobalStyle`
     min-height: 100%;
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
     margin: 0;
     background: ${(p) => p.theme.colors.surface};
     color: ${(p) => p.theme.colors.text};
+    overflow-x: hidden;
   }
 
   .ant-btn {
@@ -62,6 +67,114 @@ const GlobalAppStyles = createGlobalStyle`
           ? 'rgba(196,165,116,0.35)'
           : 'rgba(15, 39, 77, 0.22)'};
     outline-offset: 1px;
+  }
+
+  /* ===== Mobile (< 768px) ===== */
+  @media (max-width: 767px) {
+    /* Tabelas remanescentes rolam em vez de esticar a página */
+    .ant-table-wrapper,
+    .ant-table-content {
+      max-width: 100%;
+    }
+
+    /* Modais ocupam quase toda a largura, sem vazar */
+    .ant-modal {
+      max-width: calc(100vw - 16px) !important;
+      margin: 8px auto !important;
+      top: 8px !important;
+      padding-bottom: 8px;
+    }
+
+    .ant-modal-content {
+      padding: 16px !important;
+    }
+
+    .ant-modal-body {
+      max-height: calc(100vh - 180px);
+      overflow-y: auto;
+    }
+
+    /* Menus flutuantes e painéis nunca maiores que a viewport */
+    .ant-dropdown,
+    .ant-popover,
+    .ant-picker-dropdown,
+    .ant-select-dropdown {
+      max-width: calc(100vw - 16px) !important;
+    }
+
+    .ant-popover-inner {
+      max-width: calc(100vw - 24px);
+    }
+
+    /* Filtros segmentados rolam horizontalmente */
+    .ant-segmented {
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .ant-segmented::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Datas: painel duplo não cabe em telas estreitas */
+    .ant-picker-panels {
+      flex-direction: column;
+    }
+
+    /* Números longos e e-mails não empurram o layout */
+    .ant-statistic-content {
+      font-size: 18px;
+    }
+
+    .ant-descriptions-item-label,
+    .ant-descriptions-item-content {
+      word-break: break-word;
+    }
+
+    .ant-card-head-title,
+    .ant-card-extra {
+      white-space: normal;
+    }
+
+    /* Alvos de toque mais confortáveis */
+    .ant-btn:not(.ant-btn-sm):not(.ant-btn-link) {
+      min-height: 36px;
+    }
+
+    .ant-tabs-tab {
+      padding: 8px 12px;
+    }
+  }
+
+  /* ===== Telas estreitas (< 576px) ===== */
+  @media (max-width: 575px) {
+    .ant-modal-title {
+      font-size: 16px;
+    }
+
+    /* Rodapé de modal com botões em largura total e empilhados */
+    .ant-modal-footer {
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 8px;
+    }
+
+    .ant-modal-footer > .ant-space {
+      display: flex;
+      flex-direction: column-reverse;
+      width: 100%;
+      gap: 8px !important;
+    }
+
+    .ant-modal-footer .ant-space-item {
+      width: 100%;
+    }
+
+    .ant-modal-footer .ant-btn {
+      width: 100%;
+      margin-inline-start: 0 !important;
+    }
   }
 `;
 

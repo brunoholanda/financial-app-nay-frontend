@@ -8,8 +8,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styled, { useTheme } from 'styled-components';
 import { useAuthStore } from '../store/authStore';
+import { useBillingStore } from '../store/billingStore';
 import { useWorkspacePrefsStore } from '../store/workspacePrefsStore';
 import { fetchWorkspaces } from '../services/financeApi';
+import { useIsMobile } from '../hooks/useIsMobile';
 import type { Workspace } from '../types';
 
 const HeaderBlock = styled.div`
@@ -23,9 +25,7 @@ const Mark = styled.div`
   margin: 0 auto 16px;
   border-radius: 14px;
   background: ${(p) =>
-    p.theme.mode === 'dark'
-      ? p.theme.colors.champagne
-      : p.theme.colors.income};
+    p.theme.mode === 'dark' ? p.theme.colors.champagne : p.theme.colors.income};
   color: ${(p) => (p.theme.mode === 'dark' ? '#0b0c0f' : '#fff')};
   font-weight: 700;
   font-size: 20px;
@@ -153,6 +153,7 @@ const SpaceName = styled.div`
   font-size: 0.98rem;
   color: ${(p) => p.theme.colors.text};
   line-height: 1.3;
+  overflow-wrap: anywhere;
 `;
 
 const SpaceType = styled.div`
@@ -163,9 +164,7 @@ const SpaceType = styled.div`
 
 const CheckIcon = styled(CheckCircleFilled)`
   color: ${(p) =>
-    p.theme.mode === 'dark'
-      ? p.theme.colors.champagne
-      : p.theme.colors.income};
+    p.theme.mode === 'dark' ? p.theme.colors.champagne : p.theme.colors.income};
   font-size: 20px;
   flex-shrink: 0;
 `;
@@ -206,6 +205,7 @@ function firstName(full?: string | null): string {
 export function WorkspacePickerModal() {
   const { message } = App.useApp();
   const theme = useTheme();
+  const isMobile = useIsMobile();
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const activeWorkspaceId = useAuthStore((s) => s.activeWorkspaceId);
@@ -213,7 +213,11 @@ export function WorkspacePickerModal() {
   const getDefault = useWorkspacePrefsStore((s) => s.getDefaultWorkspaceId);
   const setDefault = useWorkspacePrefsStore((s) => s.setDefaultWorkspaceId);
 
-  const open = user?.role === 'MASTER' && !activeWorkspaceId;
+  // Sem licença válida o app fica na tela de assinatura: nada a escolher aqui.
+  const licenseBlocked =
+    useBillingStore((s) => s.blocked) ||
+    user?.subscription?.hasAccess === false;
+  const open = user?.role === 'MASTER' && !activeWorkspaceId && !licenseBlocked;
   const welcomeName = useMemo(() => firstName(user?.name), [user?.name]);
 
   const [list, setList] = useState<Workspace[]>([]);
@@ -297,12 +301,12 @@ export function WorkspacePickerModal() {
       title={null}
       styles={{
         body: {
-          padding: '28px 28px 8px',
+          padding: isMobile ? '20px 16px 4px' : '28px 28px 8px',
           background: theme.colors.card,
         },
         footer: {
           marginTop: 0,
-          padding: '16px 28px 24px',
+          padding: isMobile ? '12px 16px 16px' : '16px 28px 24px',
           background: theme.colors.card,
           borderTop: `1px solid ${theme.colors.border}`,
         },

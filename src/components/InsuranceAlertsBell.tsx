@@ -95,7 +95,7 @@ export function InsuranceAlertsBell(): ReactElement | null {
           style={{
             padding: 16,
             width: 340,
-            maxWidth: '92vw',
+            maxWidth: 'calc(100vw - 24px)',
             ...panelStyle,
           }}
         >
@@ -117,7 +117,7 @@ export function InsuranceAlertsBell(): ReactElement | null {
       <div
         style={{
           width: 360,
-          maxWidth: '94vw',
+          maxWidth: 'calc(100vw - 24px)',
           ...panelStyle,
         }}
       >

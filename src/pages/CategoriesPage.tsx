@@ -28,6 +28,9 @@ import {
 import { detachPromise } from '../utils/detachPromise';
 import { PageHeader } from '../components/PageHeader';
 import { AppEmpty } from '../components/AppEmpty';
+import { MobileCardList } from '../components/MobileCardList';
+import { useIsMobile } from '../hooks/useIsMobile';
+import { Typography } from 'antd';
 import {
   CATEGORY_SORT_FIELDS,
   compareText,
@@ -44,6 +47,7 @@ interface CatForm {
 
 export function CategoriesPage() {
   const { message } = App.useApp();
+  const isMobile = useIsMobile();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof fetchCategories>>>([]);
   const [loading, setLoading] = useState(false);
   const [sort, setSort] = useState<TableSortState | undefined>();
@@ -143,6 +147,23 @@ export function CategoriesPage() {
     },
   ];
 
+  const emptyList = (
+    <AppEmpty
+      description="Nenhuma categoria cadastrada."
+      actionLabel="Nova categoria"
+      onAction={openCreate}
+    />
+  );
+
+  const confirmDelete = (id: string) =>
+    detachPromise(
+      (async () => {
+        await deleteCategory(id);
+        message.success('Removida');
+        await load();
+      })(),
+    );
+
   return (
     <div>
       <PageHeader
@@ -154,30 +175,79 @@ export function CategoriesPage() {
           </Button>
         }
       />
-      <Card>
-        <Table
-          rowKey="id"
+      {isMobile ? (
+        <MobileCardList
+          items={rows}
           loading={loading}
-          dataSource={rows}
-          columns={columns}
-          size="middle"
-          pagination={{
-            pageSize: 20,
-            showSizeChanger: true,
-            showTotal: (t) => `${t} item(s)`,
-          }}
-          onChange={onTableSortChange(setSort)}
-          locale={{
-            emptyText: (
-              <AppEmpty
-                description="Nenhuma categoria cadastrada."
-                actionLabel="Nova categoria"
-                onAction={openCreate}
-              />
-            ),
-          }}
+          pageSize={20}
+          rowKey={(r) => r.id}
+          empty={emptyList}
+          renderItem={(r) => (
+            <Card size="small" styles={{ body: { padding: 12 } }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                }}
+              >
+                <div style={{ minWidth: 0 }}>
+                  <Typography.Text
+                    strong
+                    style={{ display: 'block', overflowWrap: 'anywhere' }}
+                  >
+                    {r.name}
+                  </Typography.Text>
+                  <Tag
+                    color={r.type === 'INCOME' ? 'green' : 'red'}
+                    style={{ marginTop: 6, marginInlineEnd: 0 }}
+                  >
+                    {r.type === 'INCOME' ? 'Receita' : 'Despesa'}
+                  </Tag>
+                </div>
+                <Space size={4} style={{ flexShrink: 0 }}>
+                  <Button
+                    size="small"
+                    icon={<EditOutlined />}
+                    onClick={() => openEdit(r)}
+                    aria-label="Editar categoria"
+                  />
+                  <Popconfirm
+                    title="Excluir categoria?"
+                    description="Precisa estar sem lançamentos vinculados."
+                    onConfirm={() => confirmDelete(r.id)}
+                  >
+                    <Button
+                      size="small"
+                      danger
+                      icon={<DeleteOutlined />}
+                      aria-label="Excluir categoria"
+                    />
+                  </Popconfirm>
+                </Space>
+              </div>
+            </Card>
+          )}
         />
-      </Card>
+      ) : (
+        <Card>
+          <Table
+            rowKey="id"
+            loading={loading}
+            dataSource={rows}
+            columns={columns}
+            size="middle"
+            pagination={{
+              pageSize: 20,
+              showSizeChanger: true,
+              showTotal: (t) => `${t} item(s)`,
+            }}
+            onChange={onTableSortChange(setSort)}
+            locale={{ emptyText: emptyList }}
+          />
+        </Card>
+      )}
       <Modal
         open={modalOpen}
         title={editingId ? 'Editar categoria' : 'Nova categoria'}

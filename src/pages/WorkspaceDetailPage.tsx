@@ -3,11 +3,13 @@ import {
   Breadcrumb,
   Button,
   Card,
+  Col,
   Descriptions,
   Form,
   Input,
   Modal,
   Popconfirm,
+  Row,
   Select,
   Spin,
   Table,
@@ -34,6 +36,8 @@ import { detachPromise } from '../utils/detachPromise';
 import { compareText } from '../utils/tableSort';
 import { PageHeader } from '../components/PageHeader';
 import { AppEmpty } from '../components/AppEmpty';
+import { MobileCardList } from '../components/MobileCardList';
+import { useIsMobile } from '../hooks/useIsMobile';
 import { CheckCircleOutlined } from '@ant-design/icons';
 
 interface BankingFormVals {
@@ -63,6 +67,7 @@ function trimOrUndefined(s: string | undefined) {
 export function WorkspaceDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { message } = App.useApp();
+  const isMobile = useIsMobile();
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const master = user?.role === 'MASTER';
@@ -310,6 +315,22 @@ export function WorkspaceDetailPage() {
       : []),
   ];
 
+  const emptyAccounts = (
+    <AppEmpty
+      description={
+        master
+          ? 'Nenhuma conta. Cadastre ao menos uma ou use “Espécie (Dinheiro)” nos lançamentos.'
+          : 'Nenhuma conta cadastrada neste espaço.'
+      }
+      actionLabel={
+        master && workspaceIsActiveForMaster ? 'Nova conta' : undefined
+      }
+      onAction={
+        master && workspaceIsActiveForMaster ? openAccCreate : undefined
+      }
+    />
+  );
+
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
       <Breadcrumb
@@ -389,22 +410,18 @@ export function WorkspaceDetailPage() {
               Chaves PIX e titular opcionais (referência deste espaço). Contas para
               movimentações são cadastradas na tabela abaixo.
             </Typography.Text>
-            <Space wrap style={{ width: '100%', marginTop: 8 }}>
-              <Form.Item
-                name="pixKeyPrimary"
-                label="Chave PIX principal"
-                style={{ minWidth: 240, flex: 1 }}
-              >
-                <Input placeholder="CPF, e-mail, telefone…" />
-              </Form.Item>
-              <Form.Item
-                name="pixKeySecondary"
-                label="Chave PIX secundária"
-                style={{ minWidth: 240, flex: 1 }}
-              >
-                <Input />
-              </Form.Item>
-            </Space>
+            <Row gutter={16} style={{ marginTop: 8 }}>
+              <Col xs={24} md={12}>
+                <Form.Item name="pixKeyPrimary" label="Chave PIX principal">
+                  <Input placeholder="CPF, e-mail, telefone…" />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item name="pixKeySecondary" label="Chave PIX secundária">
+                  <Input />
+                </Form.Item>
+              </Col>
+            </Row>
             <Form.Item name="bankingHolderName" label="Titular (referência)">
               <Input />
             </Form.Item>
@@ -437,38 +454,71 @@ export function WorkspaceDetailPage() {
             ) : null
           }
         />
-        <Table<WorkspaceAccount>
-          rowKey="id"
-          size="middle"
-          pagination={{
-            pageSize: 20,
-            showSizeChanger: true,
-            showTotal: (t) => `${t} item(s)`,
-          }}
-          dataSource={accounts}
-          columns={accColumns}
-          locale={{
-            emptyText: (
-              <AppEmpty
-                description={
-                  master
-                    ? 'Nenhuma conta. Cadastre ao menos uma ou use “Espécie (Dinheiro)” nos lançamentos.'
-                    : 'Nenhuma conta cadastrada neste espaço.'
-                }
-                actionLabel={
-                  master && workspaceIsActiveForMaster
-                    ? 'Nova conta'
-                    : undefined
-                }
-                onAction={
-                  master && workspaceIsActiveForMaster
-                    ? openAccCreate
-                    : undefined
-                }
-              />
-            ),
-          }}
-        />
+        {isMobile ? (
+          <MobileCardList
+            items={accounts}
+            pageSize={20}
+            rowKey={(r) => r.id}
+            empty={emptyAccounts}
+            renderItem={(r) => (
+              <Card size="small" styles={{ body: { padding: 14 } }}>
+                <Typography.Text strong style={{ display: 'block' }}>
+                  {r.name}
+                </Typography.Text>
+                <Typography.Text
+                  type="secondary"
+                  style={{ fontSize: 13, display: 'block', marginTop: 4 }}
+                >
+                  {r.bankName ?? 'Sem banco'}
+                  {r.branch ? ` · ag. ${r.branch}` : ''}
+                  {r.accountNumber ? ` · cc. ${r.accountNumber}` : ''}
+                </Typography.Text>
+                {r.pixKeyPrimary ? (
+                  <Typography.Text
+                    type="secondary"
+                    style={{
+                      fontSize: 12,
+                      display: 'block',
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
+                    PIX: {r.pixKeyPrimary}
+                  </Typography.Text>
+                ) : null}
+                {master && workspaceIsActiveForMaster ? (
+                  <Space size="small" style={{ marginTop: 12 }}>
+                    <Button size="small" onClick={() => openAccEdit(r)}>
+                      Editar
+                    </Button>
+                    <Popconfirm
+                      title="Excluir esta conta?"
+                      description="Só é possível se não houver lançamentos vinculados."
+                      onConfirm={() => detachPromise(onDeleteAccount(r.id))}
+                    >
+                      <Button size="small" danger>
+                        Excluir
+                      </Button>
+                    </Popconfirm>
+                  </Space>
+                ) : null}
+              </Card>
+            )}
+          />
+        ) : (
+          <Table<WorkspaceAccount>
+            rowKey="id"
+            size="middle"
+            pagination={{
+              pageSize: 20,
+              showSizeChanger: true,
+              showTotal: (t) => `${t} item(s)`,
+            }}
+            dataSource={accounts}
+            columns={accColumns}
+            scroll={{ x: 'max-content' }}
+            locale={{ emptyText: emptyAccounts }}
+          />
+        )}
       </Card>
 
       <Modal
