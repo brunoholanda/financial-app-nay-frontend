@@ -1,0 +1,34 @@
+{
+  "linkset": [
+    {
+      "anchor": "https://financial.api.brunoholanda.com",
+      "service-desc": [
+        {
+          "href": "https://financial.api.brunoholanda.com/openapi.json",
+          "type": "application/json",
+          "title": "Especificação OpenAPI 3.0 da API do Financeiro"
+        }
+      ],
+      "service-doc": [
+        {
+          "href": "https://financial.api.brunoholanda.com/docs",
+          "type": "text/html",
+          "title": "Documentação interativa da API"
+        }
+      ],
+      "status": [
+        {
+          "href": "https://financial.api.brunoholanda.com/health",
+          "type": "application/json",
+          "title": "Estado do serviço"
+        }
+      ],
+      "author": [
+        {
+          "href": "mailto:contato@brunoholanda.com",
+          "title": "Suporte do Financeiro"
+        }
+      ]
+    }
+  ]
+}

@@ -10,7 +10,13 @@ function seoPlugin(siteUrl: string) {
   const today = new Date().toISOString().slice(0, 10);
 
   const robots = `# Financeiro — public pages may be indexed
+
+# Content Signals (contentsignals.org): como o conteúdo público pode ser usado.
+# search=yes  indexar e mostrar em resultados de busca
+# ai-input=yes  ler a página para responder um usuário na hora, citando a fonte
+# ai-train=no  não usar o conteúdo para treinar modelos de IA
 User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /
 
 # Auth / app routes — do not index

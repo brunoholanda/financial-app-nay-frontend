@@ -1,0 +1,32 @@
+# Financeiro
+
+> Painel web de gestão financeira para pequenos negócios: lançamentos, contas a pagar,
+> investimentos, seguros, economias e documentos em espaços separados por negócio, com
+> aviso por e-mail antes de cada vencimento. 15 dias grátis sem cartão; depois R$ 49,00
+> por mês (Premium a R$ 78,00, com documentos sem limite).
+
+Somente a home é pública. O restante da plataforma exige conta e login com verificação em
+dois fatores por e-mail; a API é documentada, mas só responde com o token de um usuário
+com assinatura ativa — não há chave de máquina nem OAuth.
+
+## Páginas
+
+- [Home em markdown](https://financial.brunoholanda.com/index.md): descrição do produto, funcionalidades, planos, preços e perguntas frequentes.
+- [Criar conta grátis](https://financial.brunoholanda.com/signup): cadastro do teste de 15 dias, sem cartão de crédito.
+- [Entrar](https://financial.brunoholanda.com/login): acesso de quem já tem conta.
+
+## API
+
+- [Catálogo de API](https://financial.brunoholanda.com/.well-known/api-catalog): linkset com especificação, documentação e status (RFC 9727).
+- [Especificação OpenAPI](https://financial.api.brunoholanda.com/openapi.json): todos os endpoints, parâmetros e formatos.
+- [Documentação interativa](https://financial.api.brunoholanda.com/docs): a mesma especificação em navegador.
+- [Estado do serviço](https://financial.api.brunoholanda.com/health): resposta pública de saúde.
+
+## Uso do conteúdo
+
+- [robots.txt](https://financial.brunoholanda.com/robots.txt): Content Signals — search=yes, ai-input=yes, ai-train=no.
+
+## Contato
+
+- E-mail: contato@brunoholanda.com
+- Holanda Desenvolvimento de Software — CNPJ 50.509.731/0001-35
