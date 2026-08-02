@@ -666,11 +666,6 @@ export function AppLayout() {
           icon: <SafetyCertificateOutlined />,
           label: "Seguros",
         },
-        {
-          key: "/documentos",
-          icon: <FolderOpenOutlined />,
-          label: "Documentos",
-        },
       ]),
       menuGroup("Ajuda", supportEntries),
     ],

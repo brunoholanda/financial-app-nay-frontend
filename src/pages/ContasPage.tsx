@@ -26,7 +26,9 @@ import {
   EditOutlined,
   PlusOutlined,
   DollarOutlined,
+  FileImageOutlined,
 } from '@ant-design/icons';
+import { BillReceiptAttach } from '../components/BillReceiptAttach';
 import { App } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -40,6 +42,7 @@ import {
   fetchBills,
   fetchCategories,
   fetchWorkspaceAccounts,
+  downloadBillReceipt,
   payWorkspaceBill,
   updateWorkspaceBill,
 } from '../services/financeApi';
@@ -193,6 +196,7 @@ export function ContasPage() {
   const [payOpen, setPayOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [payingBill, setPayingBill] = useState<WorkspaceBill | null>(null);
+  const [payReceiptKey, setPayReceiptKey] = useState<string | null>(null);
   const [form] = Form.useForm<BillFormValues>();
   const [payForm] = Form.useForm<PayFormValues>();
   const [newCatForm] = Form.useForm<{ name: string }>();
@@ -366,6 +370,7 @@ export function ContasPage() {
 
   const openPay = (r: WorkspaceBill) => {
     setPayingBill(r);
+    setPayReceiptKey(r.receiptObjectKey ?? null);
     payForm.resetFields();
     payForm.setFieldsValue({
       paidAt: dayjs(),
@@ -373,6 +378,17 @@ export function ContasPage() {
       createTransaction: false,
     });
     setPayOpen(true);
+  };
+
+  const viewReceipt = (r: WorkspaceBill) => {
+    detachPromise(
+      downloadBillReceipt(
+        r.id,
+        r.receiptOriginalFileName || 'comprovante.jpg',
+      ).catch(() => {
+        message.error('Não foi possível abrir o comprovante.');
+      }),
+    );
   };
 
   const openNewCategory = () => {
@@ -425,10 +441,12 @@ export function ContasPage() {
         v.paymentSource === 'CREDIT_CARD' ? v.workspaceAccountId : undefined,
       createTransaction: v.createTransaction,
       categoryId: v.createTransaction ? v.categoryId : undefined,
+      receiptObjectKey: payReceiptKey || undefined,
     });
     message.success('Pagamento registrado');
     setPayOpen(false);
     setPayingBill(null);
+    setPayReceiptKey(null);
     detachPromise(load());
   };
 
@@ -581,6 +599,16 @@ export function ContasPage() {
                 Pagar
               </Button>
             )}
+            {r.isPaid && r.receiptObjectKey ? (
+              <Button
+                type="link"
+                size="small"
+                icon={<FileImageOutlined />}
+                onClick={() => viewReceipt(r)}
+              >
+                Comprovante
+              </Button>
+            ) : null}
           </Space>
         ),
       });
@@ -588,7 +616,7 @@ export function ContasPage() {
       base.push({
         title: 'Ações',
         key: 'act',
-        width: 100,
+        width: 140,
         fixed: 'right',
         render: (_, r) =>
           !r.isPaid ? (
@@ -599,6 +627,15 @@ export function ContasPage() {
               onClick={() => openPay(r)}
             >
               Pagar
+            </Button>
+          ) : r.receiptObjectKey ? (
+            <Button
+              type="link"
+              size="small"
+              icon={<FileImageOutlined />}
+              onClick={() => viewReceipt(r)}
+            >
+              Comprovante
             </Button>
           ) : null,
       });
@@ -718,6 +755,16 @@ export function ContasPage() {
               </Popconfirm>
             </>
           ) : null}
+        </Space>
+      ) : r.receiptObjectKey ? (
+        <Space wrap size="small" style={{ marginTop: 12 }}>
+          <Button
+            size="small"
+            icon={<FileImageOutlined />}
+            onClick={() => viewReceipt(r)}
+          >
+            Ver comprovante
+          </Button>
         </Space>
       ) : null}
     </Card>
@@ -953,6 +1000,7 @@ export function ContasPage() {
         onCancel={() => {
           setPayOpen(false);
           setPayingBill(null);
+          setPayReceiptKey(null);
         }}
         onOk={() => void onPay()}
         destroyOnClose
@@ -965,6 +1013,15 @@ export function ContasPage() {
             {dayjs(payingBill.dueDate).format('DD/MM/YYYY')}
           </Typography.Paragraph>
         )}
+        {payingBill ? (
+          <div style={{ marginBottom: 16 }}>
+            <BillReceiptAttach
+              billId={payingBill.id}
+              receiptObjectKey={payReceiptKey}
+              onReceiptReady={(key) => setPayReceiptKey(key)}
+            />
+          </div>
+        ) : null}
         <Form form={payForm} layout="vertical" style={{ marginTop: 8 }}>
           <Form.Item
             name="paidAt"

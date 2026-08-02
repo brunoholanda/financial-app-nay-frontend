@@ -866,8 +866,35 @@ export interface WorkspaceBill {
   paidWorkspaceAccountId: string | null;
   linkedTransactionId: string | null;
   notes: string | null;
+  receiptObjectKey?: string | null;
+  receiptMimeType?: string | null;
+  receiptOriginalFileName?: string | null;
+  receiptSizeBytes?: number | null;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export type BillReceiptSessionStatus =
+  | "pending"
+  | "ready"
+  | "expired"
+  | "consumed";
+
+export interface BillReceiptSession {
+  status: BillReceiptSessionStatus;
+  billTitle?: string;
+  receiptObjectKey?: string;
+  receiptMimeType?: string;
+  receiptOriginalFileName?: string;
+  receiptSizeBytes?: number;
+  expiresAt: string;
+}
+
+export interface BillReceiptUploadResult {
+  receiptObjectKey: string;
+  receiptMimeType: string;
+  receiptOriginalFileName: string;
+  receiptSizeBytes: number;
 }
 
 export type BillAlertStatus = "OVERDUE" | "DUE_TODAY" | "SOON";

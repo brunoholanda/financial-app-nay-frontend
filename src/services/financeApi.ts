@@ -38,6 +38,8 @@ import type {
   InsurancePaymentMode,
   InsuranceCoverageItem,
   WorkspaceBill,
+  BillReceiptSession,
+  BillReceiptUploadResult,
   BillsAlertsResponse,
   BillingInvoice,
   CreateTicketPayload,
@@ -902,10 +904,64 @@ export async function payWorkspaceBill(
     workspaceAccountId?: string;
     createTransaction?: boolean;
     categoryId?: string;
+    receiptObjectKey?: string;
   },
 ) {
   const { data } = await api.patch<WorkspaceBill>(`/bills/${id}/pay`, payload);
   return data;
+}
+
+export async function uploadBillReceipt(id: string, file: File) {
+  const fd = new FormData();
+  fd.append("file", file);
+  const { data } = await api.post<BillReceiptUploadResult>(
+    `/bills/${id}/receipt`,
+    fd,
+  );
+  return data;
+}
+
+export async function createBillReceiptSession(id: string) {
+  const { data } = await api.post<{
+    token: string;
+    uploadUrl: string;
+    expiresAt: string;
+  }>(`/bills/${id}/receipt-session`);
+  return data;
+}
+
+export async function fetchBillReceiptSession(token: string) {
+  const { data } = await api.get<BillReceiptSession>(
+    `/bills/receipt-session/${token}`,
+  );
+  return data;
+}
+
+export async function uploadBillReceiptViaSession(token: string, file: File) {
+  const fd = new FormData();
+  fd.append("file", file);
+  const { data } = await api.post<BillReceiptUploadResult>(
+    `/bills/receipt-session/${token}/upload`,
+    fd,
+  );
+  return data;
+}
+
+/** Abre o comprovante em nova aba (imagem). */
+export async function downloadBillReceipt(id: string, _fileName?: string) {
+  const res = await api.get<Blob>(`/bills/${id}/receipt`, {
+    responseType: "blob",
+  });
+  const url = URL.createObjectURL(res.data);
+  const opened = window.open(url, "_blank", "noopener,noreferrer");
+  if (!opened) {
+    const a = document.createElement("a");
+    a.href = url;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.click();
+  }
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export type BillsEmailDigestResult = {

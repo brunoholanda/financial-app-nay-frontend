@@ -29,11 +29,13 @@ import { OcultoPage } from "../pages/OcultoPage";
 import { SettingsPage } from "../pages/SettingsPage";
 import { SupportPage } from "../pages/SupportPage";
 import { ManagerPage } from "../pages/ManagerPage";
+import { BillReceiptCameraPage } from "../pages/BillReceiptCameraPage";
 
 export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<MarketingLandingPage />} />
+      <Route path="/comprovante/:token" element={<BillReceiptCameraPage />} />
 
       <Route element={<GuestOnly />}>
         <Route path="/login" element={<LoginPage />} />
@@ -55,7 +57,6 @@ export function AppRoutes() {
               <Route path="dashboard" element={<DashboardPage />} />
               <Route path="transactions" element={<TransactionsPage />} />
               <Route path="economias" element={<EconomiasPage />} />
-              <Route path="documentos" element={<DocumentosPage />} />
               <Route path="seguros" element={<SegurosPage />} />
               <Route path="contas" element={<ContasPage />} />
               <Route path="investments" element={<InvestmentsPage />} />
@@ -76,6 +77,7 @@ export function AppRoutes() {
               <Route path="configuracoes" element={<SettingsPage />} />
 
               <Route element={<RequireWorkspace />}>
+                <Route path="documentos" element={<DocumentosPage />} />
                 <Route path="categories" element={<CategoriesPage />} />
                 <Route path="users" element={<UsersPage />} />
               </Route>
