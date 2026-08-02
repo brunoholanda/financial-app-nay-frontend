@@ -1,4 +1,4 @@
-import { Badge, Button, Dropdown, List, Space, Tag, Typography } from 'antd';
+import { Badge, Button, List, Tag, Typography } from 'antd';
 import { BellOutlined } from '@ant-design/icons';
 import type { ReactElement } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -8,6 +8,9 @@ import { useAuthStore } from '../store/authStore';
 import { fetchInsuranceAlerts } from '../services/financeApi';
 import type { InsuranceAlertItem, InsuranceType } from '../types';
 import { INSURANCE_TYPE_LABELS } from '../types';
+import { AlertsPanelShell } from './AlertsPanelShell';
+import { reminderItemStyle, reminderPanelStyle } from './reminders/reminderListStyles';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 function isInsuranceType(k: string): k is InsuranceType {
   return k in INSURANCE_TYPE_LABELS;
@@ -15,10 +18,74 @@ function isInsuranceType(k: string): k is InsuranceType {
 
 const POLL_MS = 5 * 60 * 1000;
 
+export function InsuranceAlertList({
+  items,
+  onItemClick,
+}: {
+  items: InsuranceAlertItem[];
+  onItemClick: (it: InsuranceAlertItem) => void;
+}) {
+  return (
+    <List
+      size="small"
+      dataSource={items}
+      split
+      renderItem={(it) => (
+        <List.Item
+          style={reminderItemStyle}
+          onClick={() => onItemClick(it)}
+        >
+          <List.Item.Meta
+            title={
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                  alignItems: 'flex-start',
+                }}
+              >
+                <Typography.Text
+                  strong
+                  style={{
+                    fontSize: 15,
+                    lineHeight: 1.3,
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  {it.title}
+                </Typography.Text>
+                <Tag
+                  color={it.status === 'EXPIRED' ? 'red' : 'gold'}
+                  style={{ marginInlineEnd: 0 }}
+                >
+                  {it.status === 'EXPIRED'
+                    ? 'Vencido'
+                    : `${it.daysLeft} dia(s)`}
+                </Tag>
+              </div>
+            }
+            description={
+              <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+                {isInsuranceType(it.insuranceType)
+                  ? INSURANCE_TYPE_LABELS[it.insuranceType]
+                  : it.insuranceType}
+                {' · '}
+                até {it.validityEnd.split('-').reverse().join('/')}
+              </Typography.Text>
+            }
+          />
+        </List.Item>
+      )}
+    />
+  );
+}
+
 export function InsuranceAlertsBell(): ReactElement | null {
   const theme = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
+  const isMobile = useIsMobile();
   const user = useAuthStore((s) => s.user);
   const activeWorkspaceId = useAuthStore((s) => s.activeWorkspaceId);
 
@@ -80,144 +147,80 @@ export function InsuranceAlertsBell(): ReactElement | null {
   );
 
   const panelStyle = useMemo(
-    () => ({
-      background: theme.colors.card,
-      borderRadius: 8,
-      border: `1px solid ${theme.colors.border}`,
-    }),
+    () => reminderPanelStyle(theme.colors.card, theme.colors.border),
     [theme.colors.card, theme.colors.border],
   );
 
-  const dropdownContent = useMemo(() => {
-    if (!total) {
-      return (
+  if (!user || !workspaceReady) return null;
+
+  const body = !total ? (
+    <div style={{ padding: 20 }}>
+      <Typography.Text type="secondary">
+        Nenhum seguro com vencimento próximo ou vencido neste espaço.
+      </Typography.Text>
+    </div>
+  ) : (
+    <InsuranceAlertList
+      items={items}
+      onItemClick={(it) => goSeguros({ alert: '1', highlight: it.id })}
+    />
+  );
+
+  const footer = (
+    <Button
+      type="primary"
+      block={isMobile}
+      size={isMobile ? 'large' : 'middle'}
+      onClick={() => goSeguros({ alert: '1' })}
+    >
+      Ver seguros
+    </Button>
+  );
+
+  const trigger = (
+    <Badge count={total} size="small" offset={[-2, 2]} overflowCount={99}>
+      <BellOutlined
+        style={{
+          fontSize: isMobile ? 20 : 18,
+          color: total ? '#d48806' : undefined,
+        }}
+        title={total ? `${total} alerta(s) de seguros` : 'Alertas de seguros'}
+      />
+    </Badge>
+  );
+
+  return (
+    <AlertsPanelShell
+      open={open}
+      onOpenChange={setOpen}
+      title="Alertas de seguros"
+      trigger={trigger}
+      footer={isMobile ? footer : undefined}
+    >
+      {isMobile ? (
+        body
+      ) : (
         <div
           style={{
-            padding: 16,
-            width: 340,
+            width: 360,
             maxWidth: 'calc(100vw - 24px)',
             ...panelStyle,
           }}
         >
-          <Typography.Text type="secondary">
-            Nenhum seguro com vencimento próximo ou vencido neste espaço.
-          </Typography.Text>
-          <Button
-            type="link"
-            block
-            style={{ marginTop: 8 }}
-            onClick={() => goSeguros({ alert: '1' })}
-          >
-            Abrir área de seguros
-          </Button>
-        </div>
-      );
-    }
-    return (
-      <div
-        style={{
-          width: 360,
-          maxWidth: 'calc(100vw - 24px)',
-          ...panelStyle,
-        }}
-      >
-        <div
-          style={{
-            padding: '10px 12px',
-            borderBottom: `1px solid ${theme.colors.border}`,
-            fontWeight: 600,
-            color: theme.colors.text,
-          }}
-        >
-          Alertas de seguros
-        </div>
-        <div style={{ maxHeight: 320, overflow: 'auto' }}>
-          <List
-            size="small"
-            dataSource={items}
-            renderItem={(it) => (
-              <List.Item
-                style={{ padding: '8px 12px', cursor: 'pointer' }}
-                onClick={() =>
-                  goSeguros({ alert: '1', highlight: it.id })
-                }
-              >
-                <List.Item.Meta
-                  title={
-                    <Space size={4} wrap>
-                      <Typography.Text strong>{it.title}</Typography.Text>
-                      <Tag color={it.status === 'EXPIRED' ? 'red' : 'gold'}>
-                        {it.status === 'EXPIRED'
-                          ? 'Vencido'
-                          : `${it.daysLeft} dia(s)`}
-                      </Tag>
-                    </Space>
-                  }
-                  description={
-                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {isInsuranceType(it.insuranceType)
-                        ? INSURANCE_TYPE_LABELS[it.insuranceType]
-                        : it.insuranceType}
-                      {' · '}
-                      até {it.validityEnd.split('-').reverse().join('/')}
-                    </Typography.Text>
-                  }
-                />
-              </List.Item>
-            )}
-          />
-        </div>
-        <div style={{ padding: '4px 8px 10px' }}>
-          <Button type="link" block onClick={() => goSeguros({ alert: '1' })}>
-            Ver todos os seguros
-          </Button>
-        </div>
-      </div>
-    );
-  }, [items, total, goSeguros, panelStyle, theme.colors.border, theme.colors.text]);
-
-  if (!user || !workspaceReady) return null;
-
-  return (
-    <Dropdown
-      trigger={['click']}
-      placement="bottomRight"
-      open={open}
-      onOpenChange={setOpen}
-      popupRender={() => dropdownContent}
-    >
-      <span
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          cursor: 'pointer',
-          padding: '0 4px',
-        }}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') setOpen((o) => !o);
-        }}
-      >
-        <Badge
-          count={total}
-          size="small"
-          offset={[-2, 2]}
-          overflowCount={99}
-        >
-          <BellOutlined
+          <div
             style={{
-              fontSize: 18,
-              color: total ? '#d48806' : undefined,
+              padding: '10px 12px',
+              borderBottom: `1px solid ${theme.colors.border}`,
+              fontWeight: 600,
+              color: theme.colors.text,
             }}
-            title={
-              total
-                ? `${total} alerta(s) de seguros`
-                : 'Alertas de seguros'
-            }
-          />
-        </Badge>
-      </span>
-    </Dropdown>
+          >
+            Alertas de seguros
+          </div>
+          <div style={{ maxHeight: 320, overflow: 'auto' }}>{body}</div>
+          <div style={{ padding: '8px 12px 12px' }}>{footer}</div>
+        </div>
+      )}
+    </AlertsPanelShell>
   );
 }

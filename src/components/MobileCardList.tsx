@@ -26,6 +26,16 @@ export function MobileCardList<T>({
     setPage(1);
   }, [items, pageSize]);
 
+  // Ao vir de um lembrete, abre a página que contém o card destacado.
+  useEffect(() => {
+    if (!highlightedKey) return;
+    const idx = items.findIndex((item) => rowKey(item) === highlightedKey);
+    if (idx < 0) return;
+    setPage(Math.floor(idx / pageSize) + 1);
+    // rowKey é estável o bastante (id); evita reset se o pai passar arrow nova.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só reage a highlight/lista
+  }, [highlightedKey, items, pageSize]);
+
   const total = items.length;
   const pageCount = Math.max(1, Math.ceil(total / pageSize) || 1);
   const safePage = Math.min(page, pageCount);
@@ -34,6 +44,16 @@ export function MobileCardList<T>({
     const start = (safePage - 1) * pageSize;
     return items.slice(start, start + pageSize);
   }, [items, safePage, pageSize]);
+
+  useEffect(() => {
+    if (!highlightedKey) return;
+    const t = window.setTimeout(() => {
+      document
+        .querySelector(`[data-row-key="${highlightedKey}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 160);
+    return () => window.clearTimeout(t);
+  }, [highlightedKey, safePage, slice]);
 
   if (!loading && total === 0) {
     return <>{empty}</>;
@@ -77,6 +97,7 @@ export function MobileCardList<T>({
             display: 'flex',
             justifyContent: 'center',
             marginTop: 16,
+            paddingBottom: 'env(safe-area-inset-bottom, 0px)',
           }}
         >
           <Pagination

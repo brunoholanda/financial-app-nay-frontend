@@ -58,6 +58,7 @@ import { LicenseBanner } from "./LicenseBanner";
 import { DailyMotivationModal } from "./DailyMotivationModal";
 import { InsuranceAlertsBell } from "./InsuranceAlertsBell";
 import { BillsAlertsBell } from "./BillsAlertsBell";
+import { MobileRemindersHub } from "./MobileRemindersHub";
 import { WorkspacePickerModal } from "./WorkspacePickerModal";
 
 const { Header, Sider, Content } = Layout;
@@ -1005,9 +1006,8 @@ export function AppLayout() {
                     ) : null}
                   </HeaderTitle>
                 </HeaderSide>
-                <HeaderSide style={{ flexShrink: 0 }}>
-                  <InsuranceAlertsBell />
-                  <BillsAlertsBell />
+                <HeaderSide style={{ flexShrink: 0, gap: 2 }}>
+                  <MobileRemindersHub />
                   <Dropdown
                     menu={{
                       items: accountMenuItems,
@@ -1019,6 +1019,7 @@ export function AppLayout() {
                       type="text"
                       icon={<UserOutlined />}
                       aria-label="Conta do usuário"
+                      style={{ minWidth: 44, minHeight: 44 }}
                     />
                   </Dropdown>
                 </HeaderSide>

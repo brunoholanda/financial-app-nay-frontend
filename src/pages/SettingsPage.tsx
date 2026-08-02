@@ -244,9 +244,10 @@ export function SettingsPage() {
                   <div
                     style={{
                       display: 'flex',
-                      alignItems: 'center',
+                      flexDirection: isMobile ? 'column' : 'row',
+                      alignItems: isMobile ? 'stretch' : 'center',
                       justifyContent: 'space-between',
-                      gap: 16,
+                      gap: isMobile ? 10 : 16,
                     }}
                   >
                     <div style={{ flex: 1, minWidth: 0, maxWidth: 520 }}>
@@ -264,15 +265,17 @@ export function SettingsPage() {
                       onChange={setNotifyBills}
                       checkedChildren="Ativo"
                       unCheckedChildren="Off"
+                      style={isMobile ? { alignSelf: 'flex-start' } : undefined}
                     />
                   </div>
 
                   <div
                     style={{
                       display: 'flex',
-                      alignItems: 'center',
+                      flexDirection: isMobile ? 'column' : 'row',
+                      alignItems: isMobile ? 'stretch' : 'center',
                       justifyContent: 'space-between',
-                      gap: 16,
+                      gap: isMobile ? 10 : 16,
                     }}
                   >
                     <div style={{ flex: 1, minWidth: 0, maxWidth: 520 }}>
@@ -290,12 +293,14 @@ export function SettingsPage() {
                       onChange={setNotifyInsurances}
                       checkedChildren="Ativo"
                       unCheckedChildren="Off"
+                      style={isMobile ? { alignSelf: 'flex-start' } : undefined}
                     />
                   </div>
 
                   <Button
                     type="primary"
                     block={isMobile}
+                    size={isMobile ? 'large' : 'middle'}
                     loading={notifSaving}
                     onClick={() => {
                       detachPromise(onSaveNotifications());

@@ -1,4 +1,4 @@
-import { Badge, Button, Dropdown, List, Space, Tag, Typography } from 'antd';
+import { Badge, Button, List, Tag, Typography } from 'antd';
 import { WalletOutlined } from '@ant-design/icons';
 import type { ReactElement } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -8,6 +8,9 @@ import { useAuthStore } from '../store/authStore';
 import { fetchBillsAlerts } from '../services/financeApi';
 import type { BillAlertItem } from '../types';
 import { BILL_ALERT_STATUS_LABELS } from '../types';
+import { AlertsPanelShell } from './AlertsPanelShell';
+import { reminderItemStyle, reminderPanelStyle } from './reminders/reminderListStyles';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 const POLL_MS = 5 * 60 * 1000;
 
@@ -16,10 +19,85 @@ function formatBRL(s: string) {
   return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
+export function billAlertFilterStatus(status: BillAlertItem['status']) {
+  if (status === 'OVERDUE') return 'overdue';
+  if (status === 'DUE_TODAY') return 'due_today';
+  return 'soon';
+}
+
+export function BillsAlertList({
+  items,
+  onItemClick,
+}: {
+  items: BillAlertItem[];
+  onItemClick: (it: BillAlertItem) => void;
+}) {
+  return (
+    <List
+      size="small"
+      dataSource={items}
+      split
+      renderItem={(it) => (
+        <List.Item
+          style={reminderItemStyle}
+          onClick={() => onItemClick(it)}
+        >
+          <List.Item.Meta
+            title={
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                  alignItems: 'flex-start',
+                }}
+              >
+                <Typography.Text
+                  strong
+                  style={{
+                    fontSize: 15,
+                    lineHeight: 1.3,
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  {it.title}
+                </Typography.Text>
+                <Tag
+                  color={
+                    it.status === 'OVERDUE'
+                      ? 'red'
+                      : it.status === 'DUE_TODAY'
+                        ? 'orange'
+                        : 'gold'
+                  }
+                  style={{ marginInlineEnd: 0 }}
+                >
+                  {it.status === 'OVERDUE'
+                    ? BILL_ALERT_STATUS_LABELS.OVERDUE
+                    : it.status === 'DUE_TODAY'
+                      ? BILL_ALERT_STATUS_LABELS.DUE_TODAY
+                      : `${BILL_ALERT_STATUS_LABELS.SOON} · ${it.daysUntilDue} dia(s)`}
+                </Tag>
+              </div>
+            }
+            description={
+              <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+                {formatBRL(it.amount)} · venc.{' '}
+                {it.dueDate.split('-').reverse().join('/')}
+              </Typography.Text>
+            }
+          />
+        </List.Item>
+      )}
+    />
+  );
+}
+
 export function BillsAlertsBell(): ReactElement | null {
   const theme = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
+  const isMobile = useIsMobile();
   const user = useAuthStore((s) => s.user);
   const activeWorkspaceId = useAuthStore((s) => s.activeWorkspaceId);
 
@@ -81,154 +159,87 @@ export function BillsAlertsBell(): ReactElement | null {
   );
 
   const panelStyle = useMemo(
-    () => ({
-      background: theme.colors.card,
-      borderRadius: 8,
-      border: `1px solid ${theme.colors.border}`,
-    }),
+    () => reminderPanelStyle(theme.colors.card, theme.colors.border),
     [theme.colors.card, theme.colors.border],
   );
 
-  const dropdownContent = useMemo(() => {
-    if (!total) {
-      return (
+  if (!user || !workspaceReady) return null;
+
+  const body = !total ? (
+    <div style={{ padding: 20 }}>
+      <Typography.Text type="secondary">
+        Nenhuma conta em aberto com alerta de vencimento.
+      </Typography.Text>
+    </div>
+  ) : (
+    <BillsAlertList
+      items={items}
+      onItemClick={(it) =>
+        goContas({
+          status: billAlertFilterStatus(it.status),
+          highlight: it.id,
+        })
+      }
+    />
+  );
+
+  const footer = (
+    <Button
+      type="primary"
+      block={isMobile}
+      size={isMobile ? 'large' : 'middle'}
+      onClick={() => goContas({ status: 'open' })}
+    >
+      Ver contas a pagar
+    </Button>
+  );
+
+  const trigger = (
+    <Badge count={total} size="small" offset={[-2, 2]} overflowCount={99}>
+      <WalletOutlined
+        style={{
+          fontSize: isMobile ? 20 : 18,
+          color: total ? '#cf1322' : undefined,
+        }}
+        title={
+          total ? `${total} alerta(s) de contas a pagar` : 'Contas a pagar'
+        }
+      />
+    </Badge>
+  );
+
+  return (
+    <AlertsPanelShell
+      open={open}
+      onOpenChange={setOpen}
+      title="Contas a pagar"
+      trigger={trigger}
+      footer={isMobile ? footer : undefined}
+    >
+      {isMobile ? (
+        body
+      ) : (
         <div
           style={{
-            padding: 16,
-            width: 340,
+            width: 380,
             maxWidth: 'calc(100vw - 24px)',
             ...panelStyle,
           }}
         >
-          <Typography.Text type="secondary">
-            Nenhuma conta em aberto com alerta de vencimento.
-          </Typography.Text>
-          <Button
-            type="link"
-            block
-            style={{ marginTop: 8 }}
-            onClick={() => goContas({ status: 'open' })}
-          >
-            Abrir contas a pagar
-          </Button>
-        </div>
-      );
-    }
-    return (
-      <div
-        style={{
-          width: 380,
-          maxWidth: 'calc(100vw - 24px)',
-          ...panelStyle,
-        }}
-      >
-        <div
-          style={{
-            padding: '10px 12px',
-            borderBottom: `1px solid ${theme.colors.border}`,
-            fontWeight: 600,
-            color: theme.colors.text,
-          }}
-        >
-          Contas a pagar
-        </div>
-        <div style={{ maxHeight: 320, overflow: 'auto' }}>
-          <List
-            size="small"
-            dataSource={items}
-            renderItem={(it) => (
-              <List.Item
-                style={{ padding: '8px 12px', cursor: 'pointer' }}
-                onClick={() =>
-                  goContas({
-                    status:
-                      it.status === 'OVERDUE'
-                        ? 'overdue'
-                        : it.status === 'DUE_TODAY'
-                          ? 'due_today'
-                          : 'soon',
-                    highlight: it.id,
-                  })
-                }
-              >
-                <List.Item.Meta
-                  title={
-                    <Space size={4} wrap>
-                      <Typography.Text strong>{it.title}</Typography.Text>
-                      <Tag
-                        color={
-                          it.status === 'OVERDUE'
-                            ? 'red'
-                            : it.status === 'DUE_TODAY'
-                              ? 'orange'
-                              : 'gold'
-                        }
-                      >
-                        {it.status === 'OVERDUE'
-                          ? BILL_ALERT_STATUS_LABELS.OVERDUE
-                          : it.status === 'DUE_TODAY'
-                            ? BILL_ALERT_STATUS_LABELS.DUE_TODAY
-                            : `${BILL_ALERT_STATUS_LABELS.SOON} · ${it.daysUntilDue} dia(s)`}
-                      </Tag>
-                    </Space>
-                  }
-                  description={
-                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {formatBRL(it.amount)} · venc.{' '}
-                      {it.dueDate.split('-').reverse().join('/')}
-                    </Typography.Text>
-                  }
-                />
-              </List.Item>
-            )}
-          />
-        </div>
-        <div style={{ padding: '4px 8px 10px' }}>
-          <Button type="link" block onClick={() => goContas({ status: 'open' })}>
-            Ver todas as contas
-          </Button>
-        </div>
-      </div>
-    );
-  }, [items, total, goContas, panelStyle, theme.colors.border, theme.colors.text]);
-
-  if (!user || !workspaceReady) return null;
-
-  return (
-    <Dropdown
-      trigger={['click']}
-      placement="bottomRight"
-      open={open}
-      onOpenChange={setOpen}
-      popupRender={() => dropdownContent}
-    >
-      <span
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          cursor: 'pointer',
-          padding: '0 4px',
-        }}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') setOpen((o) => !o);
-        }}
-      >
-        <Badge count={total} size="small" offset={[-2, 2]} overflowCount={99}>
-          <WalletOutlined
+          <div
             style={{
-              fontSize: 18,
-              color: total ? '#cf1322' : undefined,
+              padding: '10px 12px',
+              borderBottom: `1px solid ${theme.colors.border}`,
+              fontWeight: 600,
+              color: theme.colors.text,
             }}
-            title={
-              total
-                ? `${total} alerta(s) de contas a pagar`
-                : 'Contas a pagar'
-            }
-          />
-        </Badge>
-      </span>
-    </Dropdown>
+          >
+            Contas a pagar
+          </div>
+          <div style={{ maxHeight: 320, overflow: 'auto' }}>{body}</div>
+          <div style={{ padding: '8px 12px 12px' }}>{footer}</div>
+        </div>
+      )}
+    </AlertsPanelShell>
   );
 }
