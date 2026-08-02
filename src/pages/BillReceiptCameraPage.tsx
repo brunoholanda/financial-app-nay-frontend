@@ -6,7 +6,10 @@ import {
   fetchBillReceiptSession,
   uploadBillReceiptViaSession,
 } from '../services/financeApi';
-import { compressReceiptImage } from '../utils/compressReceiptImage';
+import {
+  compressReceiptImage,
+  formatBytes,
+} from '../utils/compressReceiptImage';
 
 /**
  * Página pública (sem login) aberta pelo QR no celular.
@@ -19,6 +22,7 @@ export function BillReceiptCameraPage() {
   const [billTitle, setBillTitle] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [uploadedSize, setUploadedSize] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
@@ -56,8 +60,10 @@ export function BillReceiptCameraPage() {
     setUploading(true);
     setError(null);
     try {
-      const compressed = await compressReceiptImage(file);
+      // Mesmo pipeline do desktop: redimensiona + JPEG leve antes do R2.
+      const compressed = await compressReceiptImage(file, 'comprovante.jpg');
       await uploadBillReceiptViaSession(token, compressed.file);
+      setUploadedSize(formatBytes(compressed.sizeBytes));
       setDone(true);
     } catch (e) {
       setError(
@@ -81,7 +87,11 @@ export function BillReceiptCameraPage() {
       <Result
         status="success"
         title="Comprovante enviado"
-        subTitle="Pode voltar ao computador e confirmar o pagamento."
+        subTitle={
+          uploadedSize
+            ? `Imagem comprimida (${uploadedSize}). Pode voltar ao computador e confirmar o pagamento.`
+            : 'Pode voltar ao computador e confirmar o pagamento.'
+        }
       />
     );
   }
@@ -112,8 +122,9 @@ export function BillReceiptCameraPage() {
         </Typography.Text>
       ) : null}
       <Typography.Paragraph style={{ textAlign: 'center', maxWidth: 360 }}>
-        Tire uma foto nítida do comprovante. A imagem será comprimida neste
-        aparelho antes do envio.
+        Tire uma foto nítida do comprovante. Neste aparelho a imagem é
+        redimensionada e comprimida (meta abaixo de ~350 KB) antes de subir
+        para o servidor.
       </Typography.Paragraph>
       {error ? (
         <Typography.Text type="danger">{error}</Typography.Text>
